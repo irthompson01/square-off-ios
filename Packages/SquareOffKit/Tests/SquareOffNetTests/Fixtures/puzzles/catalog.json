@@ -1,0 +1,1111 @@
+{
+    "content_version": 9,
+    "tracks": [
+        {
+            "track_id": "basics",
+            "title": "Shapes and scoring",
+            "description": "Make squares and diamonds, and learn what each one is worth.",
+            "puzzle_ids": [
+                "square-4x4-001",
+                "diamond-5x5-001",
+                "big-square-5x5-001",
+                "complete-shape-4x4-001",
+                "complete-shape-4x4-002",
+                "complete-shape-5x5-001",
+                "complete-shape-5x5-002",
+                "complete-shape-6x6-001",
+                "complete-shape-7x7-001",
+                "complete-shape-8x8-001",
+                "score-most-5x5-001",
+                "score-most-6x6-001",
+                "score-most-6x6-002",
+                "score-most-7x7-002",
+                "score-most-6x6-004",
+                "score-most-6x6-005",
+                "score-most-8x8-001",
+                "score-most-8x8-002",
+                "score-most-8x8-005",
+                "score-most-7x7-001",
+                "combo-5x5-001",
+                "combo-6x6-001",
+                "combo-6x6-002",
+                "combo-7x7-004",
+                "combo-8x8-005",
+                "combo-6x6-003",
+                "combo-7x7-001",
+                "combo-7x7-002",
+                "combo-8x8-001",
+                "combo-8x8-002"
+            ]
+        },
+        {
+            "track_id": "tactics",
+            "title": "Blocks and threats",
+            "description": "Stop Red's shapes, avoid tempting mistakes and set up moves Red cannot answer.",
+            "puzzle_ids": [
+                "block-4x4-001",
+                "block-5x5-001",
+                "block-6x6-001",
+                "block-4x4-002",
+                "block-5x5-002",
+                "block-5x5-003",
+                "block-6x6-002",
+                "block-8x8-001",
+                "block-4x4-003",
+                "block-7x7-001",
+                "safe-move-5x5-001",
+                "safe-move-6x6-001",
+                "safe-move-6x6-002",
+                "safe-move-7x7-001",
+                "safe-move-7x7-002",
+                "safe-move-7x7-003",
+                "safe-move-7x7-004",
+                "safe-move-8x8-001",
+                "safe-move-8x8-002",
+                "safe-move-8x8-003",
+                "fork-5x5-001",
+                "fork-6x6-001",
+                "double-threat-6x6-003",
+                "double-threat-4x4-001",
+                "double-threat-4x4-002",
+                "double-threat-5x5-001",
+                "double-threat-6x6-001",
+                "double-threat-7x7-001",
+                "double-threat-7x7-002",
+                "double-threat-8x8-001",
+                "chain-7x7-001",
+                "keep-chain-7x7-001",
+                "keep-chain-7x7-003",
+                "keep-chain-7x7-005",
+                "keep-chain-8x8-002",
+                "keep-chain-8x8-003",
+                "keep-chain-8x8-004",
+                "keep-chain-8x8-006",
+                "keep-chain-7x7-002",
+                "keep-chain-7x7-004"
+            ]
+        },
+        {
+            "track_id": "endgames",
+            "title": "Endgames",
+            "description": "Only a few cells are left. Find the move that wins the game, or the one that saves the draw.",
+            "puzzle_ids": [
+                "endgame-4x4-001",
+                "endgame-4x4-002",
+                "endgame-5x5-001",
+                "endgame-5x5-002",
+                "endgame-5x5-006",
+                "endgame-6x6-003",
+                "endgame-5x5-007",
+                "endgame-5x5-008",
+                "endgame-5x5-009",
+                "endgame-5x5-010"
+            ]
+        }
+    ],
+    "puzzles": [
+        {
+            "id": "square-4x4-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 4,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Your first square"
+        },
+        {
+            "id": "diamond-5x5-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Diamonds count double"
+        },
+        {
+            "id": "big-square-5x5-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 2,
+            "title": "Think bigger"
+        },
+        {
+            "id": "complete-shape-4x4-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 4,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "One tile short"
+        },
+        {
+            "id": "complete-shape-4x4-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 4,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "The missing corner"
+        },
+        {
+            "id": "complete-shape-5x5-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Three of four"
+        },
+        {
+            "id": "complete-shape-5x5-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Last corner"
+        },
+        {
+            "id": "complete-shape-6x6-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Close the shape"
+        },
+        {
+            "id": "complete-shape-7x7-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Find the fourth"
+        },
+        {
+            "id": "complete-shape-8x8-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "complete_shape",
+            "difficulty": 1,
+            "title": "Almost there"
+        },
+        {
+            "id": "score-most-5x5-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 2,
+            "title": "Pick the best one"
+        },
+        {
+            "id": "score-most-6x6-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 2,
+            "title": "Square or diamond?"
+        },
+        {
+            "id": "score-most-6x6-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 2,
+            "title": "Which is biggest?"
+        },
+        {
+            "id": "score-most-7x7-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 2,
+            "title": "Count the points"
+        },
+        {
+            "id": "score-most-6x6-004",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 3,
+            "title": "Best of the bunch"
+        },
+        {
+            "id": "score-most-6x6-005",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 3,
+            "title": "Size matters"
+        },
+        {
+            "id": "score-most-8x8-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 3,
+            "title": "Choose well"
+        },
+        {
+            "id": "score-most-8x8-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 3,
+            "title": "Top score"
+        },
+        {
+            "id": "score-most-8x8-005",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 3,
+            "title": "Weigh them up"
+        },
+        {
+            "id": "score-most-7x7-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "score_most",
+            "difficulty": 4,
+            "title": "Pick the best one 2"
+        },
+        {
+            "id": "combo-5x5-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 5,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 2,
+            "title": "Two at once"
+        },
+        {
+            "id": "combo-6x6-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 3,
+            "title": "Combo beats size"
+        },
+        {
+            "id": "combo-6x6-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 2,
+            "title": "More than one"
+        },
+        {
+            "id": "combo-7x7-004",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 2,
+            "title": "Two for one"
+        },
+        {
+            "id": "combo-8x8-005",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 2,
+            "title": "Double up"
+        },
+        {
+            "id": "combo-6x6-003",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 6,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 3,
+            "title": "Stack them"
+        },
+        {
+            "id": "combo-7x7-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 3,
+            "title": "One tile, two shapes"
+        },
+        {
+            "id": "combo-7x7-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 7,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 3,
+            "title": "Multiply"
+        },
+        {
+            "id": "combo-8x8-001",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 3,
+            "title": "Combo time"
+        },
+        {
+            "id": "combo-8x8-002",
+            "revision": 1,
+            "track_id": "basics",
+            "board_size": 8,
+            "goal": {
+                "type": "max_gain"
+            },
+            "theme": "combo",
+            "difficulty": 4,
+            "title": "Both at once"
+        },
+        {
+            "id": "block-4x4-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 4,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "Stop the square"
+        },
+        {
+            "id": "block-5x5-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 2,
+            "title": "Bigger threat first"
+        },
+        {
+            "id": "block-6x6-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 3,
+            "title": "Break the combo"
+        },
+        {
+            "id": "block-4x4-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 4,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "Stop the threat"
+        },
+        {
+            "id": "block-5x5-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "Not so fast"
+        },
+        {
+            "id": "block-5x5-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "Shut the door"
+        },
+        {
+            "id": "block-6x6-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "Deny it"
+        },
+        {
+            "id": "block-8x8-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 1,
+            "title": "In the way"
+        },
+        {
+            "id": "block-4x4-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 4,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 2,
+            "title": "Spoil the plan"
+        },
+        {
+            "id": "block-7x7-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "block",
+            "difficulty": 2,
+            "title": "Take their corner"
+        },
+        {
+            "id": "safe-move-5x5-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Small but safe"
+        },
+        {
+            "id": "safe-move-6x6-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Do not take the bait"
+        },
+        {
+            "id": "safe-move-6x6-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 2,
+            "title": "Look twice"
+        },
+        {
+            "id": "safe-move-7x7-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "The quiet move"
+        },
+        {
+            "id": "safe-move-7x7-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Greed costs"
+        },
+        {
+            "id": "safe-move-7x7-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Think ahead"
+        },
+        {
+            "id": "safe-move-7x7-004",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Too good to be true"
+        },
+        {
+            "id": "safe-move-8x8-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Patience"
+        },
+        {
+            "id": "safe-move-8x8-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Safety first"
+        },
+        {
+            "id": "safe-move-8x8-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 2
+            },
+            "theme": "safe_move",
+            "difficulty": 3,
+            "title": "Do not take the bait 2"
+        },
+        {
+            "id": "fork-5x5-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 2,
+            "title": "Two threats"
+        },
+        {
+            "id": "fork-6x6-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 3,
+            "title": "Big and small"
+        },
+        {
+            "id": "double-threat-6x6-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 2,
+            "title": "Fork"
+        },
+        {
+            "id": "double-threat-4x4-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 4,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Pick one, lose one"
+        },
+        {
+            "id": "double-threat-4x4-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 4,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Double trouble"
+        },
+        {
+            "id": "double-threat-5x5-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 5,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Two ways through"
+        },
+        {
+            "id": "double-threat-6x6-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 6,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "No good answer"
+        },
+        {
+            "id": "double-threat-7x7-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Split their attention"
+        },
+        {
+            "id": "double-threat-7x7-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Both sides"
+        },
+        {
+            "id": "double-threat-8x8-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "double_threat",
+            "difficulty": 4,
+            "title": "Two threats 2"
+        },
+        {
+            "id": "chain-7x7-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 4,
+            "title": "Keep the chain"
+        },
+        {
+            "id": "keep-chain-7x7-001",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Do not break it"
+        },
+        {
+            "id": "keep-chain-7x7-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Chain reaction"
+        },
+        {
+            "id": "keep-chain-7x7-005",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Stay hot"
+        },
+        {
+            "id": "keep-chain-8x8-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "One more double"
+        },
+        {
+            "id": "keep-chain-8x8-003",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Ride the multiplier"
+        },
+        {
+            "id": "keep-chain-8x8-004",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Keep the chain 2"
+        },
+        {
+            "id": "keep-chain-8x8-006",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 8,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 3,
+            "title": "Do not break it 2"
+        },
+        {
+            "id": "keep-chain-7x7-002",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 4,
+            "title": "Chain reaction 2"
+        },
+        {
+            "id": "keep-chain-7x7-004",
+            "revision": 1,
+            "track_id": "tactics",
+            "board_size": 7,
+            "goal": {
+                "type": "best_net",
+                "plies": 3
+            },
+            "theme": "keep_chain",
+            "difficulty": 4,
+            "title": "Stay hot 2"
+        },
+        {
+            "id": "endgame-4x4-001",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 4,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 3,
+            "title": "Block, then win"
+        },
+        {
+            "id": "endgame-4x4-002",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 4,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 4,
+            "title": "The whole board"
+        },
+        {
+            "id": "endgame-5x5-001",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 4,
+            "title": "Score and block"
+        },
+        {
+            "id": "endgame-5x5-002",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 3,
+            "title": "Protect the lead"
+        },
+        {
+            "id": "endgame-5x5-006",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 2,
+            "title": "Come from behind"
+        },
+        {
+            "id": "endgame-6x6-003",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 6,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 3,
+            "title": "Turn it around"
+        },
+        {
+            "id": "endgame-5x5-007",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "win"
+            },
+            "theme": "endgame",
+            "difficulty": 4,
+            "title": "Not over yet"
+        },
+        {
+            "id": "endgame-5x5-008",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "draw"
+            },
+            "theme": "endgame",
+            "difficulty": 2,
+            "title": "Save the draw"
+        },
+        {
+            "id": "endgame-5x5-009",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "draw"
+            },
+            "theme": "endgame",
+            "difficulty": 3,
+            "title": "Hold the tie"
+        },
+        {
+            "id": "endgame-5x5-010",
+            "revision": 1,
+            "track_id": "endgames",
+            "board_size": 5,
+            "goal": {
+                "type": "draw"
+            },
+            "theme": "endgame",
+            "difficulty": 4,
+            "title": "Share the points"
+        }
+    ],
+    "daily": {
+        "epoch": "2026-11-27"
+    }
+}

@@ -6,7 +6,7 @@ import SquareOffCore
 /// disabled so nothing else leaks in. `sessionRecovery` mints a guest when the server answers
 /// 401 `session_required` and the request is retried once.
 public struct LiveSquareOffAPI: SquareOffAPI {
-    private let client: RESTClient
+    let client: RESTClient
 
     public init(environment: APIEnvironment, session: URLSession = .shared, tokenProvider: (any TokenProvider)? = nil,
                 onSessionEnded: (@Sendable (SessionEndReason) -> Void)? = nil,

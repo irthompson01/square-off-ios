@@ -83,6 +83,24 @@ public protocol SquareOffAPI: Sendable {
 
     // MARK: modelAPI
     func cpuMove(_ request: CPUMoveRequest) async throws -> CPUMoveResponse
+
+    // MARK: puzzleAPI
+    /// `GET /puzzles/catalog`: lesson tracks and puzzle summaries, no solutions. No session needed.
+    func puzzleCatalog() async throws -> PuzzleCatalog
+    /// `GET /puzzles/{id}`: the stored puzzle (404 `puzzle_not_found`; a daily-pool puzzle is
+    /// 404 until its first day opens).
+    func puzzle(id: String) async throws -> Puzzle
+    /// `GET /puzzles/daily?date=`: the daily for the player's local date (400 `invalid_date`,
+    /// 404 `daily_not_available`). `attempt` and `streak` come only with a session.
+    func dailyPuzzle(date: String) async throws -> DailyPuzzleResponse
+    /// `POST /puzzles/attempts`: an idempotent upsert for a user or guest session (404
+    /// `puzzle_not_found`, 409 `revision_mismatch`, 422 `date_out_of_window` / `daily_mismatch` /
+    /// `invalid_attempt`).
+    func recordPuzzleAttempt(_ request: PuzzleAttemptRequest) async throws -> PuzzleAttemptResponse
+    /// `POST /puzzles/attempts/batch`: up to 100 queued attempts, each answered on its own.
+    func recordPuzzleAttempts(_ request: PuzzleAttemptBatchRequest) async throws -> PuzzleAttemptBatchResponse
+    /// `GET /puzzles/progress?date=`: solved lessons, per-track counts and the streak.
+    func puzzleProgress(date: String) async throws -> PuzzleProgress
 }
 
 public enum APIError: Error, Equatable {

@@ -100,6 +100,75 @@ actor SpyAPI: SquareOffAPI {
     func profileStatsFilters(scope: String) async throws -> ProfileStatsFilters { try await hit("profileStatsFilters"); return ProfileStatsFilters(boardSizes: [], timers: [], cpuTypes: []) }
     private(set) var cpuMoveRequests: [CPUMoveRequest] = []
     func cpuMove(_ request: CPUMoveRequest) async throws -> CPUMoveResponse { try await hit("cpuMove"); cpuMoveRequests.append(request); return cpuMoveReply }
+
+    // MARK: Puzzles
+
+    private(set) var attemptRequests: [PuzzleAttemptRequest] = []
+    private(set) var batchRequests: [PuzzleAttemptBatchRequest] = []
+    private(set) var dailyDates: [String] = []
+    private(set) var puzzleFetches: [String] = []
+    /// What `GET /puzzles/catalog` answers; nil means "the bundled packs".
+    var catalogReply: PuzzleCatalog?
+    /// Puzzles the server has that the bundle does not (or has at another revision).
+    var serverPuzzles: [String: Puzzle] = [:]
+    var dailyReply: DailyPuzzleResponse?
+    var streakReply: PuzzleStreak? = PuzzleStreak(current: 1, best: 1, lastSolvedDate: nil)
+    var progressReply = PuzzleProgress(solved: [], tracks: [], streak: PuzzleStreak(current: 0, best: 0, lastSolvedDate: nil), dailySolvedDates: [])
+    /// Batch items the server refuses, by puzzle id → `detail`.
+    var batchRefusals: [String: String] = [:]
+
+    func setCatalogReply(_ catalog: PuzzleCatalog?) { catalogReply = catalog }
+    func setServerPuzzle(_ puzzle: Puzzle) { serverPuzzles[puzzle.id] = puzzle }
+    func setDailyReply(_ reply: DailyPuzzleResponse?) { dailyReply = reply }
+    func setStreakReply(_ streak: PuzzleStreak?) { streakReply = streak }
+    func setProgressReply(_ progress: PuzzleProgress) { progressReply = progress }
+    func setBatchRefusals(_ refusals: [String: String]) { batchRefusals = refusals }
+    func clearFailure(_ name: String) { failures[name] = nil; failing.remove(name); networkFailing.remove(name) }
+
+    static func catalog(of library: PuzzleLibrary = .bundled, version: Int = 9) -> PuzzleCatalog {
+        PuzzleCatalog(
+            contentVersion: version,
+            tracks: library.tracks.map { .init(trackID: $0.packID, title: $0.title, description: $0.description, puzzleIDs: $0.puzzles.map(\.id)) },
+            puzzles: library.tracks.flatMap { track in
+                track.puzzles.map { .init(id: $0.id, revision: $0.revision, trackID: track.packID, boardSize: $0.boardSize, goal: $0.goal, theme: $0.theme, difficulty: $0.difficulty, title: $0.text.title) }
+            },
+            daily: .init(epoch: "2026-11-27"))
+    }
+
+    private func record(_ request: PuzzleAttemptRequest) -> PuzzleAttemptRecord {
+        PuzzleAttemptRecord(puzzleID: request.puzzleID, puzzleRevision: request.puzzleRevision, context: request.context.rawValue,
+                            puzzleDate: request.puzzleDate, solved: request.solved, firstTry: request.solved && request.mistakes == 0 && !request.solutionShown,
+                            mistakes: request.mistakes, hintsUsed: request.hintsUsed, solutionShown: request.solutionShown,
+                            durationMs: request.durationMs, firstMove: request.firstMove, solvedAt: request.solved ? "2026-11-30T12:00:00+00:00" : nil)
+    }
+
+    func puzzleCatalog() async throws -> PuzzleCatalog { try await hit("puzzleCatalog"); return catalogReply ?? Self.catalog() }
+    func puzzle(id: String) async throws -> Puzzle {
+        try await hit("puzzle")
+        puzzleFetches.append(id)
+        guard let puzzle = serverPuzzles[id] ?? PuzzleLibrary.bundled.puzzle(id: id) else { throw APIError.http(status: 404, body: #"{"detail":"puzzle_not_found"}"#) }
+        return puzzle
+    }
+    func dailyPuzzle(date: String) async throws -> DailyPuzzleResponse {
+        try await hit("dailyPuzzle")
+        dailyDates.append(date)
+        guard let dailyReply else { throw APIError.http(status: 404, body: #"{"detail":"daily_not_available"}"#) }
+        return dailyReply
+    }
+    func recordPuzzleAttempt(_ request: PuzzleAttemptRequest) async throws -> PuzzleAttemptResponse {
+        try await hit("recordPuzzleAttempt")
+        attemptRequests.append(request)
+        return PuzzleAttemptResponse(attempt: record(request), streak: streakReply)
+    }
+    func recordPuzzleAttempts(_ request: PuzzleAttemptBatchRequest) async throws -> PuzzleAttemptBatchResponse {
+        try await hit("recordPuzzleAttempts")
+        batchRequests.append(request)
+        return PuzzleAttemptBatchResponse(results: request.attempts.map { item in
+            if let detail = batchRefusals[item.puzzleID] { return .init(puzzleID: item.puzzleID, status: "error", detail: detail) }
+            return .init(puzzleID: item.puzzleID, status: "ok", attempt: record(item))
+        }, streak: streakReply)
+    }
+    func puzzleProgress(date: String) async throws -> PuzzleProgress { try await hit("puzzleProgress"); return progressReply }
 }
 
 /// A matcher nothing calls in these tests.

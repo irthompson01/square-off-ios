@@ -1,0 +1,24 @@
+{
+    "attempt": {
+        "puzzle_id": "square-4x4-001",
+        "puzzle_revision": 1,
+        "context": "lesson",
+        "puzzle_date": null,
+        "solved": true,
+        "first_try": true,
+        "mistakes": 0,
+        "hints_used": 0,
+        "solution_shown": false,
+        "duration_ms": 4100,
+        "first_move": [
+            1,
+            1
+        ],
+        "solved_at": "2026-11-30T23:33:20.923831+00:00"
+    },
+    "streak": {
+        "current": 1,
+        "best": 1,
+        "last_solved_date": "2026-11-30"
+    }
+}

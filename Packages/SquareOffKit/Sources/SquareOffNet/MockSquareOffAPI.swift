@@ -101,7 +101,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
     }
 
     /// Who a token stands for (the server's `get_player_session`).
-    private struct Player: Sendable {
+    struct Player: Sendable {
         let id: String
         let kind: TokenKind
     }
@@ -112,6 +112,8 @@ public actor MockSquareOffAPI: SquareOffAPI {
     /// Guest id → the account that absorbed its games (`claimGuest`).
     private var claimedGuests: [String: String] = [:]
     private var games: [Int: GameRecord] = [:]
+    /// Puzzle attempts by player id, then by attempt key (`MockSquareOffAPI+Puzzles.swift`).
+    var puzzleAttempts: [String: [String: PuzzleAttemptRecord]] = [:]
     private var nextGameID = 1
     private var nextTurnID = 1
     private var nextParticipantID = 1
@@ -307,6 +309,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
             users[index].firstName = ""
             users[index].lastName = ""
         }
+        puzzleAttempts[user.id] = nil
         if let token = tokenProvider?.accessToken() ?? sessionToken { revokedTokens.insert(token) }
         sessionToken = nil
         return MessageResponse(message: "Account deleted")
@@ -342,6 +345,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
             games[id] = game
             touched.insert(id)
         }
+        claimPuzzleAttempts(from: guestID, to: user.id)
         claimedGuests[guestID] = user.id
         guestSessions[guestID] = nil
         revokedTokens.insert(request.guestToken)
@@ -602,7 +606,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
 
     // MARK: Internals
 
-    private func pause() async throws {
+    func pause() async throws {
         if latency > .zero { try await Task.sleep(for: latency) }
     }
 
@@ -610,7 +614,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
 
     /// The server's `get_player_session`: a user or a guest token, else 401 `session_required`.
     /// A revoked user token tells `onSessionEnded` (a guest's is just a dead session).
-    private func currentPlayer() throws -> Player {
+    func currentPlayer() throws -> Player {
         let token = currentToken()
         if let token, revokedTokens.contains(token) {
             if token.hasPrefix("mock:") { onSessionEnded?(.revoked) }
@@ -629,7 +633,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
 
     /// `currentPlayer()` with the client's recovery: on a missing or dead session, mint a guest
     /// through `sessionRecovery` and look again (what `RESTClient` does for the live server).
-    private func playerSession() async throws -> Player {
+    func playerSession() async throws -> Player {
         do {
             return try currentPlayer()
         } catch let error as APIError {
