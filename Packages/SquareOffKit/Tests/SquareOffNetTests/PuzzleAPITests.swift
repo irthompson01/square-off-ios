@@ -332,3 +332,66 @@ struct MockPuzzleTests {
         #expect(try await api.dailyPuzzle(date: "2026-11-30").attempt?.solved == true)
     }
 }
+
+/// Opt-in: the puzzle routes on the local server, through the real client, with a fresh guest.
+/// `SQUAREOFF_LIVE_API=1 swift test --filter LivePuzzle`.
+@Suite("Live puzzle routes (local server)", .enabled(if: ProcessInfo.processInfo.environment["SQUAREOFF_LIVE_API"] == "1"))
+struct LivePuzzleTests {
+    let box = LiveTokenBox()
+    var api: LiveSquareOffAPI { LiveSquareOffAPI(environment: .local, tokenProvider: box) }
+
+    @Test func aGuestSolvesALessonAndTheDaily() async throws {
+        let today = PuzzleDay(Date()).description
+
+        // No session: the catalogue and the daily are public, and the daily has no attempt.
+        let catalog = try await api.puzzleCatalog()
+        #expect(catalog.tracks.map(\.trackID) == PuzzleLibrary.bundled.tracks.map(\.packID))
+        for summary in catalog.puzzles {
+            #expect(PuzzleLibrary.bundled.puzzle(id: summary.id)?.revision == summary.revision, "\(summary.id): run scripts/sync-puzzles.sh")
+        }
+        let open = try await api.dailyPuzzle(date: today)
+        #expect(open.attempt == nil && open.streak == nil)
+        #expect(open.puzzle.isPlayable, "today's daily uses a goal this build knows")
+        // Whatever the daily is, this engine derives the numbers the server expects.
+        let derived = try open.puzzle.deriveExpect()
+        #expect(derived == open.puzzle.expect)
+        await #expect(throws: APIError.self) {
+            _ = try await api.recordPuzzleAttempt(PuzzleAttemptRequest(puzzleID: "square-4x4-001", puzzleRevision: 1, context: .lesson,
+                                                                       solved: true, mistakes: 0, hintsUsed: 0, solutionShown: false))
+        }
+
+        let guest = try await api.createGuest(CreateGuestRequest(name: "Guest", color: "#0583D2"))
+        box.token = try #require(guest.accessToken)
+
+        let fetched = try await api.puzzle(id: "fork-5x5-001")
+        #expect(fetched == PuzzleLibrary.bundled.puzzle(id: "fork-5x5-001"))
+
+        let lesson = try await api.recordPuzzleAttempt(PuzzleAttemptRequest(
+            puzzleID: "fork-5x5-001", puzzleRevision: 1, context: .lesson, solved: true, mistakes: 0, hintsUsed: 0,
+            solutionShown: false, durationMs: 5000, firstMove: [1, 1], clientTime: Date().formatted(.iso8601), clientDate: today))
+        #expect(lesson.attempt.firstTry)
+
+        let daily = try await api.recordPuzzleAttempt(PuzzleAttemptRequest(
+            puzzleID: open.puzzle.id, puzzleRevision: open.puzzle.revision, context: .daily, puzzleDate: today, solved: true,
+            mistakes: 2, hintsUsed: 1, solutionShown: false, durationMs: 30_000, firstMove: [0, 0],
+            clientTime: Date().formatted(.iso8601), clientDate: today))
+        #expect(daily.attempt.context == "daily")
+        #expect(daily.streak?.current == 1)
+
+        let batch = try await api.recordPuzzleAttempts(PuzzleAttemptBatchRequest(attempts: [
+            PuzzleAttemptRequest(puzzleID: "square-4x4-001", puzzleRevision: 1, context: .lesson, solved: true, mistakes: 1, hintsUsed: 0, solutionShown: false),
+            PuzzleAttemptRequest(puzzleID: "combo-5x5-001", puzzleRevision: 9, context: .lesson, solved: true, mistakes: 0, hintsUsed: 0, solutionShown: false),
+        ], clientDate: today))
+        #expect(batch.results.map(\.status) == ["ok", "error"])
+        #expect(batch.results[1].detail == "revision_mismatch")
+
+        let progress = try await api.puzzleProgress(date: today)
+        #expect(Set(progress.solved) == ["fork-5x5-001", "square-4x4-001"])
+        #expect(progress.streak.current == 1)
+        #expect(progress.dailySolvedDates == [today])
+
+        let again = try await api.dailyPuzzle(date: today)
+        #expect(again.attempt?.solved == true)
+        #expect(again.attempt?.mistakes == 2)
+    }
+}

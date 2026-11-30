@@ -331,6 +331,8 @@ struct ProfileView: View {
             SettingsToggle(title: "Music", description: "Music by Missy Cundiff", isOn: $musicEnabled)
             SettingsToggle(title: "Haptics", isOn: $hapticsEnabled)
             SettingsToggle(title: "Starfield", isOn: $starsEnabled)
+            Theme.separator.frame(height: 1)
+            DailyReminderSettings()
         }
         .padding(20)
         .card()
@@ -393,5 +395,45 @@ struct ProfileView: View {
         formatter.dateFormat = "yyyy-MM-dd"
         guard let date = formatter.date(from: String(createdAt.prefix(10))) else { return nil }
         return date.formatted(date: .numeric, time: .omitted)
+    }
+}
+
+/// Preferences › the daily-puzzle reminder: a switch, and the time once it is on.
+private struct DailyReminderSettings: View {
+    @Environment(AppModel.self) private var app
+    @State private var isDenied = false
+
+    var body: some View {
+        let reminders = app.reminders
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsToggle(
+                title: "Daily puzzle reminder",
+                description: "A notification when today's puzzle is waiting.",
+                isOn: Binding(
+                    get: { reminders.isEnabled },
+                    set: { enabled in
+                        Task { isDenied = !(await reminders.setEnabled(enabled, solvedToday: app.puzzles.isDailySolvedToday)) }
+                    }
+                )
+            )
+            if reminders.isEnabled {
+                DatePicker(
+                    "Remind me at",
+                    selection: Binding(
+                        get: { reminders.time },
+                        set: { reminders.setTime($0, solvedToday: app.puzzles.isDailySolvedToday) }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.foreground)
+            }
+            if isDenied {
+                Text("Notifications are turned off for Square Off. Allow them in Settings to get the reminder.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

@@ -1,35 +1,93 @@
 import SquareOffCore
 import SwiftUI
 
-/// Square board: white tiles that flip to the owner's colour, corner spins when shapes form, and
-/// the shape overlay drawn through tile centres (web `DomBoard` + `ShapeOverlay`).
+/// Square board for a live game: `GameBoard` fed from a session (web `DomBoard` + `ShapeOverlay`).
 struct BoardView<Session: GamePresenting>: View {
     let session: Session
 
     var body: some View {
+        GameBoard(
+            game: session.game,
+            spins: session.spins,
+            lastMove: session.lastMove,
+            history: session.shapeHistory,
+            hidden: session.hiddenShapeOwners,
+            canTap: session.canTap,
+            placeCount: session.placeCount,
+            scoreCount: session.scoreCount,
+            onTap: { session.tap($0) }
+        )
+    }
+}
+
+/// A mark on one tile, over the tile's own colour.
+enum TileMarker: Equatable {
+    /// Puzzle hint: part of the region that holds the answer.
+    case hint
+    /// Puzzle solution: an accepted cell.
+    case answer
+    /// The tile picked but not yet confirmed (turn-based games).
+    case selected
+
+    var color: Color {
+        switch self {
+        case .hint: Color(hex: "#F59E0B")
+        case .answer: Color(hex: "#059669")
+        case .selected: Theme.accent
+        }
+    }
+
+    var spokenName: String {
+        switch self {
+        case .hint: "hint area"
+        case .answer: "answer"
+        case .selected: "selected"
+        }
+    }
+}
+
+/// The interactive board itself: white tiles that flip to the owner's colour, corner spins when
+/// shapes form, and the shape overlay drawn through tile centres. It knows nothing about
+/// sessions, so live games, puzzles and turn-based games all draw the same board.
+struct GameBoard: View {
+    let game: Game
+    var spins: [Cell: SpinEvent] = [:]
+    var lastMove: MoveResult?
+    /// Shapes in formation order. Defaults to the game's move list.
+    var history: [BoardShape]? = nil
+    var hidden: Set<Int> = []
+    var canTap = false
+    var markers: [Cell: TileMarker] = [:]
+    /// Haptic triggers: bump on every tile placed, and on every scoring move.
+    var placeCount = 0
+    var scoreCount = 0
+    var onTap: (Cell) -> Void = { _ in }
+
+    var body: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
-            let n = session.game.board.size
+            let n = game.board.size
             let layout = BoardLayout(cell: side / CGFloat(n))
 
             ZStack(alignment: .topLeading) {
-                LastMoveGlow(cell: session.lastMove?.cell, layout: layout)
+                LastMoveGlow(cell: lastMove?.cell, layout: layout)
                 VStack(spacing: 0) {
                     ForEach(0..<n, id: \.self) { row in
                         HStack(spacing: 0) {
                             ForEach(0..<n, id: \.self) { col in
                                 let cell = Cell(row: row, col: col)
-                                let owner = session.game.board[cell]
-                                Button { session.tap(cell) } label: {
+                                let owner = game.board[cell]
+                                Button { onTap(cell) } label: {
                                     TileView(
                                         owner: owner,
                                         color: color(for: owner),
-                                        isLastMove: session.lastMove?.cell == cell,
-                                        spin: session.spins[cell],
-                                        tile: layout.tile
+                                        isLastMove: lastMove?.cell == cell,
+                                        spin: spins[cell],
+                                        tile: layout.tile,
+                                        marker: markers[cell]
                                     )
                                 }
-                                .buttonStyle(TilePressStyle(pressable: owner == nil && session.canTap))
+                                .buttonStyle(TilePressStyle(pressable: owner == nil && canTap))
                                 .frame(width: layout.cell, height: layout.cell)
                                 .accessibilityLabel(label(for: cell))
                             }
@@ -37,9 +95,9 @@ struct BoardView<Session: GamePresenting>: View {
                     }
                 }
                 ShapeLayer(
-                    history: session.shapeHistory,
-                    hidden: session.hiddenShapeOwners,
-                    lastMove: session.lastMove,
+                    history: history ?? game.moves.flatMap(\.newShapes),
+                    hidden: hidden,
+                    lastMove: lastMove,
                     layout: layout,
                     color: { color(for: $0) ?? .white }
                 )
@@ -48,18 +106,19 @@ struct BoardView<Session: GamePresenting>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .sensoryFeedback(.impact(weight: .light), trigger: session.placeCount) { _, _ in Haptics.isEnabled }
-        .sensoryFeedback(.success, trigger: session.scoreCount) { _, _ in Haptics.isEnabled }
+        .sensoryFeedback(.impact(weight: .light), trigger: placeCount) { _, _ in Haptics.isEnabled }
+        .sensoryFeedback(.success, trigger: scoreCount) { _, _ in Haptics.isEnabled }
     }
 
     private func color(for owner: Int?) -> Color? {
-        guard let owner, let player = session.game.players.first(where: { $0.id == owner }) else { return nil }
+        guard let owner, let player = game.players.first(where: { $0.id == owner }) else { return nil }
         return Color(hex: player.colorHex)
     }
 
     private func label(for cell: Cell) -> String {
-        let owner = session.game.board[cell].flatMap { id in session.game.players.first { $0.id == id }?.name }
-        return "Row \(cell.row + 1), column \(cell.col + 1), \(owner ?? "empty")"
+        let owner = game.board[cell].flatMap { id in game.players.first { $0.id == id }?.name }
+        let mark = markers[cell].map { ", \($0.spokenName)" } ?? ""
+        return "Row \(cell.row + 1), column \(cell.col + 1), \(owner ?? "empty")\(mark)"
     }
 }
 
@@ -165,17 +224,19 @@ struct TileView: View {
     let isLastMove: Bool
     let spin: SpinEvent?
     let tile: CGFloat
+    let marker: TileMarker?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flip: Double
     @State private var rotation: Double = 0
 
-    init(owner: Int?, color: Color?, isLastMove: Bool, spin: SpinEvent?, tile: CGFloat) {
+    init(owner: Int?, color: Color?, isLastMove: Bool, spin: SpinEvent?, tile: CGFloat, marker: TileMarker? = nil) {
         self.owner = owner
         self.color = color
         self.isLastMove = isLastMove
         self.spin = spin
         self.tile = tile
+        self.marker = marker
         // A tile that is already owned when it appears (rejoin, replay seek) shows its colour at once.
         _flip = State(initialValue: owner == nil ? 0 : 180)
     }
@@ -183,6 +244,17 @@ struct TileView: View {
     var body: some View {
         FlipFace(angle: flip, back: color ?? Theme.tileEmpty, isLastMove: isLastMove, flat: reduceMotion)
             .frame(width: tile, height: tile)
+            .overlay {
+                if let marker {
+                    // Inset, so the tile's own edge still shows around the mark (web `DomTile` marker).
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(marker.color.opacity(marker == .selected ? 0.3 : 0.4))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(marker.color, lineWidth: 3))
+                        .padding(tile * 0.16)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: marker)
             .rotationEffect(.degrees(rotation))
             .onChange(of: owner) { old, new in
                 if old == nil, new != nil {

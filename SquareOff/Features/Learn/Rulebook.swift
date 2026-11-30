@@ -36,6 +36,8 @@ enum Rulebook {
         case demo(RulebookDemo, caption: String?)
         case callout(Callout, title: String?, text: String)
         case formula(lines: [String], caption: String?)
+        /// "Try it": a lesson puzzle that practises what the section just explained.
+        case puzzle(id: String, title: String)
 
         var id: String {
             switch self {
@@ -45,6 +47,7 @@ enum Rulebook {
             case .demo(let demo, _): demo.id
             case .callout(_, let title, let text): (title ?? "") + text
             case .formula(let lines, _): lines.joined()
+            case .puzzle(let id, _): "puzzle-\(id)"
             }
         }
     }
@@ -125,9 +128,11 @@ enum Rulebook {
                 .subtitle("Squares"),
                 .paragraph("A Square uses four occupied tiles at the corners of an axis-aligned square on the grid. Larger squares are worth more (see Scoring)."),
                 .demo(RulebookDemos.squares, caption: "Squares align with the grid; area drives base points."),
+                .puzzle(id: "square-4x4-001", title: "Your first square"),
                 .subtitle("Diamonds"),
                 .paragraph("A Diamond uses four tiles equidistant around a center point (a diamond orientation on the grid). They score differently from Squares (see Scoring)."),
                 .demo(RulebookDemos.diamonds, caption: "Diamonds are judged by their span, not as stretched squares."),
+                .puzzle(id: "diamond-5x5-001", title: "Diamonds count double"),
                 .subtitle("What does not count"),
                 .paragraph("Non-square rectangles (different width and height in grid units) do not count as Squares and earn no points from that shape type."),
                 .demo(RulebookDemos.rectangles, caption: "Rectangles are not valid Squares."),
@@ -153,6 +158,7 @@ enum Rulebook {
                     ("4x4", "32"), ("3x3", "18"), ("2x2", "8"),
                 ]),
                 .demo(RulebookDemos.scoringDiamonds, caption: "Diamond scoring uses the 2x area rule."),
+                .puzzle(id: "score-most-6x6-001", title: "Square or diamond?"),
             ],
             navLabel: "Scoring",
             navDescription: "Points for every shape size"
@@ -169,9 +175,11 @@ enum Rulebook {
                 .formula(lines: ["Current mult. + new shapes − 1 = new mult."], caption: "Example: mult 1, two new shapes: 1 + 2 − 1 = 2"),
                 .formula(lines: ["2 + 3 − 1 = 4"], caption: "Example: mult 2, three new shapes: new mult. 4"),
                 .demo(RulebookDemos.multsGetting, caption: "Multiple shapes in one turn feed the multiplier."),
+                .puzzle(id: "combo-5x5-001", title: "Two at once"),
                 .subtitle("Keeping your multiplier"),
                 .paragraph("To keep a multiplier above 1, you need to keep completing at least two shapes on your turns. If a turn completes fewer than two shapes, the multiplier resets to 1."),
                 .demo(RulebookDemos.multsKeeping, caption: "Letting a turn fall below two shapes resets the chain."),
+                .puzzle(id: "chain-7x7-001", title: "Keep the chain"),
                 .callout(.strategy, title: "Example scoring line", text: "Blue: two 4x4 squares at 16 points each, times multiplier 2, equals 64 points. Red: one 3x3 diamond (18) plus one 3x3 square (9), times multiplier 2, equals 54 points."),
             ],
             navLabel: "Multipliers",

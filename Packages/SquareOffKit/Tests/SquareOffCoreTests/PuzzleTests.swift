@@ -424,3 +424,42 @@ struct PuzzleRunTests {
         }
     }
 }
+
+/// Opt-in: every pack in a folder of the web repo, the daily pool included, through this engine.
+/// The pool is never copied into this repo, so the check reads it where it lives:
+/// `SQUAREOFF_PUZZLE_PACKS=<web repo>/square-off-app/server/src/puzzles/packs swift test --filter ExternalPacks`.
+@Suite("External puzzle packs", .enabled(if: ProcessInfo.processInfo.environment["SQUAREOFF_PUZZLE_PACKS"] != nil))
+struct ExternalPacksTests {
+    @Test func everyPuzzleIsPlayableAndMatchesItsExpect() throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SQUAREOFF_PUZZLE_PACKS"]))
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" && $0.lastPathComponent != "daily.json" }
+        var count = 0
+        var goals: [String: Int] = [:]
+        for file in files {
+            let pack = try JSONDecoder().decode(PuzzlePack.self, from: Data(contentsOf: file))
+            for puzzle in pack.puzzles {
+                count += 1
+                goals[puzzle.goal.type, default: 0] += 1
+                #expect(puzzle.isPlayable, "\(puzzle.id)")
+                let derived = try puzzle.deriveExpect()
+                #expect(derived == puzzle.expect, "\(puzzle.id)")
+                for refutation in puzzle.refutations {
+                    var game = try puzzle.startingGame()
+                    for (index, cell) in ([refutation.move] + refutation.line).enumerated() {
+                        try game.puzzlePlace(cell, by: index % 2 == 0 ? Puzzle.solverSeat : Puzzle.opponentSeat)
+                    }
+                    #expect(game.players[0].score - game.players[1].score == refutation.finalDiff, "\(puzzle.id)")
+                }
+                var run = try PuzzleRun(puzzle: puzzle)
+                for step in puzzle.solution {
+                    run.tap(step.accept[0])
+                    while !run.pending.isEmpty { run.advance() }
+                }
+                #expect(run.status == .solved, "\(puzzle.id)")
+            }
+        }
+        print("external packs: \(files.count) files, \(count) puzzles, goals \(goals.sorted { $0.key < $1.key })")
+        #expect(count > 0)
+    }
+}

@@ -14,6 +14,14 @@ nonisolated enum DeepLink: Equatable {
     case verifyEmail(token: String)
     /// `squareoff://auth?…`: consumed by the web auth session, nothing for the app to do.
     case authCallback(URL)
+    /// `/puzzles`: the Learn tab.
+    case puzzles
+    /// `/puzzles/daily`, optionally `?date=YYYY-MM-DD` for a past daily.
+    case dailyPuzzle(date: String?)
+    /// `/puzzles/track/<track id>`.
+    case puzzleTrack(id: String)
+    /// `/puzzles/<puzzle id>`.
+    case puzzle(id: String)
 
     static let scheme = OAuthCallback.scheme
 
@@ -32,6 +40,7 @@ nonisolated enum DeepLink: Equatable {
             case "verify-email":
                 if let token, !token.isEmpty { return .verifyEmail(token: token) }
                 return parts.first.map { .verifyEmail(token: $0) }
+            case "puzzles": return puzzleLink(parts, query: query)
             default: return nil
             }
         }
@@ -47,7 +56,31 @@ nonisolated enum DeepLink: Equatable {
             if let token, !token.isEmpty { return .verifyEmail(token: token) }
             if parts.count > 1 { return .verifyEmail(token: parts[1]) }
         }
+        if parts.first == "puzzles" { return puzzleLink(Array(parts.dropFirst()), query: query) }
         return nil
+    }
+
+    /// The part of a puzzle link after `puzzles`: nothing, `daily`, `track/<id>` or a puzzle id.
+    /// Ids are the server's (`^[a-z0-9-]{3,40}$`); anything else is not a link the app knows.
+    private static func puzzleLink(_ parts: [String], query: [URLQueryItem]) -> DeepLink? {
+        func isID(_ text: String) -> Bool {
+            (3...40).contains(text.count) && text.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-") }
+        }
+        guard let first = parts.first else { return .puzzles }
+        switch first {
+        case "daily":
+            guard parts.count == 1 else { return nil }
+            // A date that is not `YYYY-MM-DD` means today, as on the web.
+            let date = query.first { $0.name == "date" }?.value
+            let isDate = date.map { $0.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil } ?? false
+            return .dailyPuzzle(date: isDate ? date : nil)
+        case "track":
+            guard parts.count == 2, isID(parts[1]) else { return nil }
+            return .puzzleTrack(id: parts[1])
+        default:
+            guard parts.count == 1, isID(first) else { return nil }
+            return .puzzle(id: first)
+        }
     }
 }
 

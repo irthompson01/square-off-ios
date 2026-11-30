@@ -42,6 +42,9 @@ struct HomeView: View {
                 if let session = app.activeGame, !session.isOver {
                     ContinueGameCard(session: session).padding(.top, 6)
                 }
+                if app.puzzles.hasDaily {
+                    DailyCard(compact: true).padding(.top, 6)
+                }
                 BoardShowcase()
                     .frame(maxWidth: sizeClass == .regular ? 420 : 320)
                     .padding(.top, 18)

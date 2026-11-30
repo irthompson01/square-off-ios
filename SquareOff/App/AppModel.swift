@@ -102,6 +102,22 @@ final class AppModel {
     /// The unfinished local game on disk; `activeGame` is rebuilt from it at launch.
     let localGames: LocalGameStore
 
+    /// Lesson tracks, the daily, progress and the attempt queue. Follows the current backend.
+    @ObservationIgnored private(set) lazy var puzzles = PuzzleCenter(
+        api: { [unowned self] in self.backend.api },
+        ensureSession: { [unowned self] in _ = try await self.accounts.ensureIdentity() },
+        hasSession: { [unowned self] in self.backend.tokens.accessToken() != nil },
+        storageID: { [unowned self] in self.backend.configuration.id }
+    )
+    /// The optional local notification for the daily puzzle.
+    let reminders = DailyReminder()
+    /// The puzzle on screen (presented full screen), if any.
+    var presentedPuzzle: PuzzleRoute?
+    /// A puzzle asked for while a game covers the screen: shown once the game has gone.
+    private var queuedPuzzle: PuzzleRoute?
+    /// What is pushed on the Learn tab.
+    var learnPath: [LearnRoute] = []
+
     init(configuration: BackendConfiguration = .load(), localGames: LocalGameStore = LocalGameStore()) {
         let backend = Backend(configuration: configuration)
         self.backend = backend
@@ -135,8 +151,54 @@ final class AppModel {
             pendingPasswordReset = ResetToken(token: token)
         case .verifyEmail(let token):
             pendingEmailVerification = VerifyToken(token: token)
+        case .puzzles:
+            showLearn(nil)
+        case .dailyPuzzle(let date):
+            showLearn(nil)
+            openPuzzle(.daily(date: date.flatMap(PuzzleDay.init)))
+        case .puzzleTrack(let id):
+            showLearn(.track(id))
+        case .puzzle(let id):
+            showLearn(nil)
+            openPuzzle(.lesson(id: id))
         case .authCallback, nil:
             break
+        }
+    }
+
+    // MARK: Puzzles
+
+    /// Presents a puzzle full screen. A local game on screen is put away first (it stays on the
+    /// Continue card); an online room is not left for a puzzle.
+    func openPuzzle(_ route: PuzzleRoute) {
+        if isGamePresented {
+            guard activeOnlineGame == nil else {
+                toasts.show("Finish your game first", description: "Leave the room to open a puzzle.", style: .warning)
+                return
+            }
+            activeGame?.stop()
+            queuedPuzzle = route
+            isGamePresented = false
+            return
+        }
+        presentedPuzzle = route
+    }
+
+    func closePuzzle() {
+        presentedPuzzle = nil
+    }
+
+    /// Switches to the Learn tab, on its root or with one screen pushed.
+    func showLearn(_ route: LearnRoute?) {
+        selectedTab = .learn
+        learnPath = route.map { [$0] } ?? []
+    }
+
+    /// A tapped notification: the daily reminder opens today's puzzle.
+    func openNotification(_ info: [String: String]) {
+        if info[DailyReminder.routeKey] == DailyReminder.dailyRoute {
+            showLearn(nil)
+            openPuzzle(.daily(date: nil))
         }
     }
 
@@ -194,6 +256,10 @@ final class AppModel {
             activeOnlineGame = nil
             online.gameEnded()
         }
+        if let queued = queuedPuzzle {
+            queuedPuzzle = nil
+            presentedPuzzle = queued
+        }
     }
 
     /// Set after the first game ever started on this device: Home stops nudging towards the rules.
@@ -242,6 +308,7 @@ final class AppModel {
         configuration.save()
         backend = Backend(configuration: configuration)
         accounts.attach(backend)
+        puzzles.reload()
         Task { await accounts.restore() }
     }
 }
