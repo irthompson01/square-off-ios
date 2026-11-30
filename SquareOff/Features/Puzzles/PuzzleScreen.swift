@@ -105,6 +105,9 @@ struct PuzzleScreen: View {
                 }
             }
         }
+        #if DEBUG
+        if records { Self.applyDemoState(to: session) }
+        #endif
         phase = .daily(session, daily, day)
     }
 
@@ -169,13 +172,22 @@ struct PuzzleScreen: View {
 
     #if DEBUG
     /// `-demoPuzzleState hint|wrong|refuted|solution|solved`: the puzzle in that state at once,
-    /// for screenshots. Nothing is recorded.
+    /// for screenshots; nothing is recorded. `play` is different: it plays the solution the way
+    /// a player would, with the real pauses, and the attempt is recorded.
     private static func applyDemoState(to session: PuzzleSession) {
         guard let state = UserDefaults.standard.string(forKey: "demoPuzzleState") else { return }
         session.playsSounds = false
         let accept = session.puzzle.solution[0].accept
         let wrong = session.run.game.board.emptyCells.last { !accept.contains($0) }
         switch state {
+        case "play":
+            Task {
+                for step in session.puzzle.solution {
+                    try? await Task.sleep(for: .seconds(1))
+                    session.tap(step.accept[0])
+                    while session.isScripting { try? await Task.sleep(for: .milliseconds(100)) }
+                }
+            }
         case "hint": session.hint()
         case "solution": session.reveal()
         case "wrong":

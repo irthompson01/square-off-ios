@@ -25,7 +25,7 @@ Debug shortcuts (Product › Scheme › Edit Scheme… › Run › Arguments):
 | `-demoGame cpu\|server\|local4\|busy\|scoring\|over` | jump into a game (Level 3, Level 8 on the live server, 4-player, a busy 12×12, a seeded 8×8 with scores, a finished one) |
 | `-demoScreen setup\|rules\|signin\|register\|checkEmail\|verify\|resend\|profile\|stats\|color\|forgot\|feedback` | open a screen or sheet (`-rulesSection <id>` with rules) |
 | `-demoScreen learn\|lessons\|puzzle\|daily` | the Learn tab, a lesson track (`-demoTrack <id>`), a lesson puzzle (`-demoPuzzle <id>`) or today's puzzle |
-| `-demoPuzzleState hint\|wrong\|refuted\|solution\|solved` | with `-demoScreen puzzle`: the puzzle in that state at once; nothing is recorded |
+| `-demoPuzzleState hint\|wrong\|refuted\|solution\|solved\|play` | with `-demoScreen puzzle`: the puzzle in that state at once; nothing is recorded. `play` (also with `daily`) plays the solution with the real pauses and records the attempt |
 | `-demoSignedIn YES` | restore the mock `demo` account at launch (pair with `-demoScreen profile\|stats`) |
 | `-demoResetToken mock-reset-token-0123456789` | the reset-password sheet, as a universal link would open it |
 | `-demoVerifyToken mock-verify-token-0123456789` | the email-verification sheet (any other token shows the failure + resend state) |
