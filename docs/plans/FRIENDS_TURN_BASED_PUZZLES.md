@@ -1,6 +1,23 @@
 # iOS plan: puzzles, friends and turn-based games
 
-Written 2026-11-27. Nothing here is built yet.
+Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1`, against the web repo at `c961a56`; 1.2 and 1.3 are not built yet.
+
+### Where the build differs from this plan
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| `PuzzleSession` conforms to `GamePresenting`, so the game screen is reused | Puzzles have their own screen (`PuzzlePlayerView`). The board, tiles, shape overlay and player cards are shared through a session-free `GameBoard`; `GamePresenting` and `GameView` are untouched | The game screen has no button row on phones and knows only local and online sessions. The owner asked for a fixed layout: board in the middle, help on the left of the button row, the way on on the right, nothing scrolling |
+| Four goal types | Five: `draw` ("Save the draw") was added on the web on 2026-11-29 | A client without it has no daily on the nine days that use it |
+| A hint outlines the answer | A hint marks a 3×3 region that holds the answer, placed from the puzzle id exactly as on the web | Web change; it reads at 4×4 and does not give the cell away |
+| Lesson packs bundled in the app target | Bundled as `SquareOffCore` resources, with a manifest naming the web commit | The parity tests, the mock backend and the app all read the same files |
+| Packs refreshed when `content_version` changes | The catalogue's ids and revisions are compared with the device's copies; only changed or new puzzles are fetched, one by one, at most 20 per refresh | The catalogue never carries solutions, so there is no pack to download |
+| Golden fixtures assumed to exist | Added: the server's recorded games for 4×4 to 12×12, replayed ply for ply in `GoldenEngineTests` | The iOS repo had none |
+| Attempt queue in a `LocalGameStore`-style store | One Codable blob per backend in UserDefaults (`PuzzleCenter.Saved`): queue, solved set, streak, cached dailies, fetched puzzles | One writer, one key |
+| The web client as the reference for the offline queue | Per-item results, as the contract says: stored and refused items leave the queue; a whole-batch 422 falls back to single sends; a plain 404 or 405 keeps the attempt | The web clears the whole queue on any 2xx and drops everything on a whole-batch 4xx |
+| An archive of past dailies | No list. A past daily opens by link (`/puzzles/daily?date=`) and is recorded as `archive` | The web has no archive screen either |
+| Daily card always shown | Shown once the catalogue says the server runs a daily | A server without the puzzle routes (production before the web deploy) would only offer an error |
+| A daily reminder at a chosen time | A week of single local notifications, re-planned when the app comes forward and after a solve | A repeating notification cannot skip a day that is already solved |
+| `-demoScreen puzzle` | Also `learn`, `lessons`, `daily`, and `-demoPuzzleState` for a puzzle in a given state | Screenshots without a way to tap the simulator |
 
 The web repo owns the API and data for both features and ships each phase first. Its two specs are `docs/todo/PUZZLES.md` (Track A) and `docs/todo/FRIENDS_AND_TURN_BASED.md` (Track B) in the web repo; they are the contract. This document says what iOS builds, in which release, and what each piece waits for.
 

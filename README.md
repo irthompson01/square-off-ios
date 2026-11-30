@@ -24,6 +24,8 @@ Debug shortcuts (Product › Scheme › Edit Scheme… › Run › Arguments):
 |---|---|
 | `-demoGame cpu\|server\|local4\|busy\|scoring\|over` | jump into a game (Level 3, Level 8 on the live server, 4-player, a busy 12×12, a seeded 8×8 with scores, a finished one) |
 | `-demoScreen setup\|rules\|signin\|register\|checkEmail\|verify\|resend\|profile\|stats\|color\|forgot\|feedback` | open a screen or sheet (`-rulesSection <id>` with rules) |
+| `-demoScreen learn\|lessons\|puzzle\|daily` | the Learn tab, a lesson track (`-demoTrack <id>`), a lesson puzzle (`-demoPuzzle <id>`) or today's puzzle |
+| `-demoPuzzleState hint\|wrong\|refuted\|solution\|solved` | with `-demoScreen puzzle`: the puzzle in that state at once; nothing is recorded |
 | `-demoSignedIn YES` | restore the mock `demo` account at launch (pair with `-demoScreen profile\|stats`) |
 | `-demoResetToken mock-reset-token-0123456789` | the reset-password sheet, as a universal link would open it |
 | `-demoVerifyToken mock-verify-token-0123456789` | the email-verification sheet (any other token shows the failure + resend state) |
@@ -89,8 +91,27 @@ What the store build carries, for App Review:
   ```bash
   cd Packages/SquareOffKit && SQUAREOFF_LIVE_API=1 swift test --filter Live
   ```
+- **Puzzle routes on the docker server**, through the real client with a fresh guest: `SQUAREOFF_LIVE_API=1 swift test --filter LivePuzzle`.
+- **Every web puzzle pack, the daily pool included, through the Swift engine** (the pool is never copied here, so the test reads it in the web repo):
+  ```bash
+  cd Packages/SquareOffKit && SQUAREOFF_PUZZLE_PACKS=<web repo>/square-off-app/server/src/puzzles/packs swift test --filter ExternalPacks
+  ```
 - **Server tests** (inside the backend image, no DB): `make test-server` in `square-off-react/square-off-app`.
 - Fixtures: REST responses in `Tests/SquareOffNetTests/Fixtures/` captured with `scripts/capture_rest_fixtures.sh`, socket messages in `Fixtures/ws/` captured with `scripts/capture_ws_fixtures.py` (see its header for the docker command). Both need the docker stack on the current server image.
+
+## Puzzles
+
+Lesson puzzles ship inside the app; the daily puzzle comes from the server. The format is the web repo's `docs/PUZZLES.md`.
+
+- **Content:** `Packages/SquareOffKit/Sources/SquareOffCore/Resources/Puzzles/` holds the three lesson packs and a `manifest.json` naming the web commit they came from. Refresh them with:
+  ```bash
+  scripts/sync-puzzles.sh <web repo> <commit>
+  ```
+  The script copies lesson packs only. The daily pool and the daily schedule are never bundled: that would ship every future answer, and this repo is public. It also copies the engine golden fixtures (`Tests/SquareOffCoreTests/Fixtures/engine_golden/`, 4×4 to 12×12).
+- **Parity:** `GoldenEngineTests` replays the server's recorded games ply for ply, and `PuzzleParityTests` replays every bundled puzzle against its `expect` block. `PuzzleFixtureTests` fails when the bundle and the captured catalogue disagree, which means the sync script is due.
+- **Fixtures:** `scripts/capture_puzzle_fixtures.sh` captures the puzzle routes from the docker server with one fresh guest. It rewrites the daily fixtures so they hold a lesson puzzle's position, never a daily answer.
+- **Where the code is:** the format, the attempt state machine (`PuzzleRun`, a port of the web's `puzzle-session.ts`) and the wording are in `SquareOffCore/Puzzles`; progress, the streak, cached dailies and the offline attempt queue are in `Services/PuzzleCenter.swift`; the screens are in `Features/Puzzles`.
+- **Daily reminder:** Profile › Preferences. A local notification, so it needs notification permission but no push service (`Services/DailyReminder.swift`).
 
 ## Command line
 
@@ -114,8 +135,10 @@ SquareOff/                App target (SwiftUI)
   Features/Game           GamePresenting, GameSession (local), board (flip / spins / shape draw-on), chrome, sheets
   Features/Online         RoomCoordinator (lobby), OnlineGameSession, OnlineConnection, OnlinePanel, WaitingRoomView
   Features/Learn          Accordion rulebook with the web's 13 scripted demo boards
+  Features/Puzzles        Learn tab root, lesson tracks, the puzzle player (laid out like a game), the daily
   Features/Profile        Auth card, profile rows + inline edit, StatsView (donut, filters, history), ReplayView
-  Services/               SoundPlayer (SFX), MusicPlayer (loop), LocalGameStore (Continue game)
+  Services/               SoundPlayer (SFX), MusicPlayer (loop), LocalGameStore (Continue game),
+                          PuzzleCenter (progress, streak, attempt queue), DailyReminder (local notification)
 Packages/SquareOffKit/
   SquareOffCore           Rules engine + CPU/ (port of server/src/routes/model.py)
   SquareOffNet            REST contract (Live + stateful Mock), MatcherAPI, WS/ (wire types, Game bridge,
