@@ -69,3 +69,6 @@ build-screenshots/
 
 # App Review screen recordings (large, and they show account details)
 docs/app-store/recordings/
+
+# Python bytecode from the capture scripts
+__pycache__/
