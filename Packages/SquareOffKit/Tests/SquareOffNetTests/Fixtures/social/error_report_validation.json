@@ -1,0 +1,16 @@
+{
+    "detail": [
+        {
+            "type": "literal_error",
+            "loc": [
+                "body",
+                "reason"
+            ],
+            "msg": "Input should be 'harassment', 'offensive_name', 'cheating', 'spam' or 'other'",
+            "input": "rude",
+            "ctx": {
+                "expected": "'harassment', 'offensive_name', 'cheating', 'spam' or 'other'"
+            }
+        }
+    ]
+}

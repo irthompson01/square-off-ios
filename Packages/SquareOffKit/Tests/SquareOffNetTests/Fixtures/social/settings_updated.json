@@ -1,0 +1,11 @@
+{
+    "show_online": false,
+    "email_friend_requests": true,
+    "email_challenges": true,
+    "email_your_move": true,
+    "email_reminders": true,
+    "push_friend_requests": true,
+    "push_challenges": true,
+    "push_your_move": true,
+    "push_reminders": false
+}

@@ -101,6 +101,45 @@ public protocol SquareOffAPI: Sendable {
     func recordPuzzleAttempts(_ request: PuzzleAttemptBatchRequest) async throws -> PuzzleAttemptBatchResponse
     /// `GET /puzzles/progress?date=`: solved lessons, per-track counts and the streak.
     func puzzleProgress(date: String) async throws -> PuzzleProgress
+
+    // MARK: socialAPI (signed-in accounts only; a guest gets 401 `account_required`)
+    func accountSettings() async throws -> AccountSettings
+    /// `PATCH /account/settings` with a non-empty subset (422 `invalid_settings`).
+    func updateAccountSettings(_ update: AccountSettingsUpdate) async throws -> AccountSettings
+    func friends() async throws -> FriendsList
+    /// `POST /friends/requests` by exact username or add-me code. 404 `user_not_found`; 409
+    /// `cannot_friend_self`, `user_blocked`, `already_friends`, `request_pending`,
+    /// `friend_limit_reached`, `request_limit_reached`.
+    func sendFriendRequest(_ request: SendFriendRequest) async throws -> FriendRequestResult
+    /// 404 `request_not_found`, 409 `friend_limit_reached`.
+    func acceptFriendRequest(id: Int) async throws
+    func declineFriendRequest(id: Int) async throws
+    /// Withdraws a request the caller sent.
+    func cancelFriendRequest(id: Int) async throws
+    /// 404 `not_friends`.
+    func removeFriend(userID: String) async throws
+    func blockedPlayers() async throws -> [BlockedPlayer]
+    /// Also removes the friendship and ends challenges and games between the two.
+    func blockPlayer(userID: String) async throws
+    func unblockPlayer(userID: String) async throws
+    func reportPlayer(_ request: ReportRequest) async throws -> ReportResponse
+    /// The caller's add-me code. Limited to 60 calls an hour: cache it.
+    func friendCode() async throws -> FriendCode
+    /// A new code; the old one stops working.
+    func rotateFriendCode() async throws -> FriendCode
+    /// Who a code belongs to (404 `user_not_found`). Nothing is sent to that player.
+    func friendCodeOwner(code: String) async throws -> FriendCodeOwner
+    /// `GET /inbox`: what is waiting, and the caller's presence heartbeat.
+    func inbox() async throws -> Inbox
+    func challenges() async throws -> ChallengesList
+    /// `POST /challenges`. 403 `not_friends` / `not_room_host`; 404 `room_not_found`; 409 `room_full`,
+    /// `challenge_pending`, `challenge_limit_reached`, `game_limit_reached`; 422 `invalid_challenge`.
+    func createChallenge(_ challenge: NewChallenge) async throws -> Challenge
+    /// 404 `challenge_not_found`; 409 `challenge_expired`, `game_limit_reached`.
+    func acceptChallenge(id: Int) async throws -> ChallengeAccepted
+    func declineChallenge(id: Int) async throws
+    /// Withdraws a challenge the caller sent.
+    func cancelChallenge(id: Int) async throws
 }
 
 public enum APIError: Error, Equatable {

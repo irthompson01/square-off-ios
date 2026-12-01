@@ -48,11 +48,25 @@ public actor MockSquareOffAPI: SquareOffAPI {
         var appRole = "standard"
         /// Password sign-ups start unverified; `/login` refuses them until the emailed link is used.
         var emailVerified = true
+        /// The optional name friends see under the handle.
+        var publicName: String?
+        /// Set on every handle change; the next one has to wait 30 days.
+        var usernameChangedAt: Date?
+        /// Handles this account used before: its mock tokens are keyed by the handle at login.
+        var formerUsernames: [String] = []
+
+        var usernameChangeAvailableAt: Date? {
+            usernameChangedAt.map { $0.addingTimeInterval(30 * 86_400) }
+        }
 
         var profile: ProfileResponse {
-            ProfileResponse(id: id, username: username, email: email, firstName: firstName,
-                            lastName: lastName, color: color, createdAt: createdAt, appRole: appRole)
+            let wait = usernameChangeAvailableAt.flatMap { $0 > Date() ? MockSquareOffAPI.utcTimestamp($0) : nil }
+            return ProfileResponse(id: id, username: username, email: email, firstName: firstName,
+                                   lastName: lastName, color: color, createdAt: createdAt, appRole: appRole,
+                                   publicName: publicName, usernameChangeAvailableAt: wait)
         }
+
+        var card: PlayerCard { PlayerCard(userID: id, username: username, displayName: publicName, color: color) }
     }
 
     struct Seat: Sendable {
@@ -106,7 +120,10 @@ public actor MockSquareOffAPI: SquareOffAPI {
         let kind: TokenKind
     }
 
-    private var users: [User] = []
+    var users: [User] = []
+    /// Friends, requests, blocks and challenges by user id (`MockSquareOffAPI+Social.swift`).
+    var social: [String: MockSocial] = [:]
+    var nextSocialID = 1
     /// Guest sessions by player id (minted by `createGuest`, or by `/start` for id-less seats).
     private var guestSessions: [String: GuestSession] = [:]
     /// Guest id → the account that absorbed its games (`claimGuest`).
@@ -269,6 +286,30 @@ public actor MockSquareOffAPI: SquareOffAPI {
         try await pause()
         let user = try currentUser()
         guard let index = users.firstIndex(where: { $0.id == user.id }) else { return }
+        // The server checks in this order: display name, handle rules, cooldown, taken.
+        if let name = request.publicName {
+            let collapsed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard collapsed.count <= 50 else { throw APIError.http(status: 422, body: #"{"detail":"display_name_invalid"}"#) }
+            users[index].publicName = collapsed.isEmpty ? nil : collapsed
+        }
+        if let username = request.username, username != user.username {
+            let allowed = username.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "_.-".contains($0)) }
+            guard (3...32).contains(username.count), allowed else {
+                throw APIError.http(status: 422, body: #"{"detail":"username_invalid"}"#)
+            }
+            guard !username.lowercased().contains("admin") else {
+                throw APIError.http(status: 422, body: #"{"detail":"username_blocked"}"#)
+            }
+            if let wait = user.usernameChangeAvailableAt, wait > Date() {
+                throw APIError.http(status: 409, body: #"{"detail":"username_change_too_soon"}"#)
+            }
+            let taken = users.contains { $0.id != user.id && $0.username.lowercased() == username.lowercased() }
+                || Self.socialDirectory.contains { $0.username.lowercased() == username.lowercased() }
+            guard !taken else { throw APIError.http(status: 409, body: #"{"detail":"username_taken"}"#) }
+            users[index].formerUsernames.append(user.username)
+            users[index].username = username
+            users[index].usernameChangedAt = Date()
+        }
         if let firstName = request.firstName { users[index].firstName = firstName }
         if let lastName = request.lastName { users[index].lastName = lastName }
         if let color = request.color { users[index].color = color }
@@ -310,6 +351,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
             users[index].lastName = ""
         }
         puzzleAttempts[user.id] = nil
+        purgeSocial(of: user.id)
         if let token = tokenProvider?.accessToken() ?? sessionToken { revokedTokens.insert(token) }
         sessionToken = nil
         return MessageResponse(message: "Account deleted")
@@ -621,7 +663,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
             throw APIError.http(status: 401, body: #"{"detail":"session_revoked"}"#)
         }
         if let token, token.hasPrefix("mock:"),
-           let user = users.first(where: { $0.username == String(token.dropFirst(5)) }) {
+           let user = users.first(where: { $0.username == String(token.dropFirst(5)) || $0.formerUsernames.contains(String(token.dropFirst(5))) }) {
             return Player(id: user.id, kind: .user)
         }
         if let token, token.hasPrefix("mock-guest:") {
@@ -647,7 +689,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
     }
 
     /// The server's `get_current_session`: signed-in accounts only (guests get `account_required`).
-    private func currentUser() throws -> User {
+    func currentUser() throws -> User {
         guard currentToken() != nil else {
             throw APIError.http(status: 401, body: #"{"detail":"No access token provided"}"#)
         }

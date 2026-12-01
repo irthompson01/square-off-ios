@@ -65,7 +65,7 @@ actor SpyAPI: SquareOffAPI {
         return CreateGuestResponse(message: "ok", playerId: "guest-uuid", accessToken: "spy-guest-token-\(guestsMinted)")
     }
     func profile() async throws -> ProfileResponse { try await hit("profile"); return profileResponse }
-    func updateProfile(_ request: ProfileUpdateRequest) async throws { try await hit("updateProfile") }
+    func updateProfile(_ request: ProfileUpdateRequest) async throws { try await hit("updateProfile"); profileUpdates.append(request) }
     func oauthLoginURL(_ provider: OAuthProvider, client: OAuthClient) async throws -> OAuthLoginResponse { try await hit("oauthLoginURL"); return OAuthLoginResponse(url: oauthURL, state: "s") }
     func appleNativeLogin(_ request: AppleNativeLoginRequest) async throws -> LoginResponse { try await hit("appleNativeLogin"); return LoginResponse(message: "ok", accessToken: "apple-token") }
     func deleteAccount(_ request: AccountDeleteRequest) async throws -> MessageResponse { try await hit("deleteAccount"); deleteRequests.append(request); return MessageResponse(message: "Account deleted") }
@@ -169,6 +169,91 @@ actor SpyAPI: SquareOffAPI {
         }, streak: streakReply)
     }
     func puzzleProgress(date: String) async throws -> PuzzleProgress { try await hit("puzzleProgress"); return progressReply }
+
+    // MARK: Friends, inbox, challenges
+
+    static let mia = PlayerCard(userID: "user-mia", username: "mia", displayName: "Mia K.", color: "#DD5144")
+    static let sam = PlayerCard(userID: "user-sam", username: "sam_plays", color: "#1DA462")
+    static let lee = PlayerCard(userID: "user-lee", username: "lee", color: "#FFCD46")
+
+    var friendsReply = FriendsList()
+    var inboxReply = Inbox()
+    var challengesReply = ChallengesList()
+    var settingsReply = AccountSettings()
+    var blocksReply: [BlockedPlayer] = []
+    var codeReply = FriendCode(code: "ABCDEFGHJK", url: "http://localhost:5173/friends/add/ABCDEFGHJK")
+    var codeOwnerReply = FriendCodeOwner(card: SpyAPI.lee, isSelf: false, alreadyFriends: false)
+    var friendRequestStatus = "pending"
+    var acceptedChallenge = ChallengeAccepted(mode: "live", roomCode: 42424)
+    private(set) var friendRequests: [SendFriendRequest] = []
+    private(set) var acceptedRequests: [Int] = []
+    private(set) var declinedRequests: [Int] = []
+    private(set) var cancelledRequests: [Int] = []
+    private(set) var removedFriends: [String] = []
+    private(set) var blocked: [String] = []
+    private(set) var unblocked: [String] = []
+    private(set) var reports: [ReportRequest] = []
+    private(set) var settingsUpdates: [AccountSettingsUpdate] = []
+    private(set) var createdChallenges: [NewChallenge] = []
+    private(set) var acceptedChallenges: [Int] = []
+    private(set) var declinedChallenges: [Int] = []
+    private(set) var cancelledChallenges: [Int] = []
+    private(set) var profileUpdates: [ProfileUpdateRequest] = []
+
+    func setFriendsReply(_ list: FriendsList) { friendsReply = list }
+    func setInboxReply(_ inbox: Inbox) { inboxReply = inbox }
+    func setChallengesReply(_ list: ChallengesList) { challengesReply = list }
+    func setCodeOwnerReply(_ owner: FriendCodeOwner) { codeOwnerReply = owner }
+    func setFriendRequestStatus(_ status: String) { friendRequestStatus = status }
+    func setProfileReply(_ profile: ProfileResponse) { profileResponse = profile }
+    func count(of name: String) -> Int { calls.filter { $0 == name }.count }
+
+    func accountSettings() async throws -> AccountSettings { try await hit("accountSettings"); return settingsReply }
+    func updateAccountSettings(_ update: AccountSettingsUpdate) async throws -> AccountSettings {
+        try await hit("updateAccountSettings")
+        settingsUpdates.append(update)
+        if let value = update.showOnline { settingsReply.showOnline = value }
+        if let value = update.pushFriendRequests { settingsReply.pushFriendRequests = value }
+        if let value = update.pushChallenges { settingsReply.pushChallenges = value }
+        if let value = update.pushYourMove { settingsReply.pushYourMove = value }
+        if let value = update.pushReminders { settingsReply.pushReminders = value }
+        return settingsReply
+    }
+    func friends() async throws -> FriendsList { try await hit("friends"); return friendsReply }
+    func sendFriendRequest(_ request: SendFriendRequest) async throws -> FriendRequestResult {
+        try await hit("sendFriendRequest")
+        friendRequests.append(request)
+        let card = request.code != nil ? codeOwnerReply.card : PlayerCard(userID: "user-\(request.username ?? "")", username: request.username ?? "", color: "#0583D2")
+        return FriendRequestResult(status: friendRequestStatus, user: card)
+    }
+    func acceptFriendRequest(id: Int) async throws { try await hit("acceptFriendRequest"); acceptedRequests.append(id) }
+    func declineFriendRequest(id: Int) async throws { try await hit("declineFriendRequest"); declinedRequests.append(id) }
+    func cancelFriendRequest(id: Int) async throws { try await hit("cancelFriendRequest"); cancelledRequests.append(id) }
+    func removeFriend(userID: String) async throws { try await hit("removeFriend"); removedFriends.append(userID) }
+    func blockedPlayers() async throws -> [BlockedPlayer] { try await hit("blockedPlayers"); return blocksReply }
+    func blockPlayer(userID: String) async throws { try await hit("blockPlayer"); blocked.append(userID) }
+    func unblockPlayer(userID: String) async throws { try await hit("unblockPlayer"); unblocked.append(userID) }
+    func reportPlayer(_ request: ReportRequest) async throws -> ReportResponse { try await hit("reportPlayer"); reports.append(request); return ReportResponse(id: reports.count, message: "Report received") }
+    func friendCode() async throws -> FriendCode { try await hit("friendCode"); return codeReply }
+    func rotateFriendCode() async throws -> FriendCode {
+        try await hit("rotateFriendCode")
+        codeReply = FriendCode(code: "ZYXWVUTSRQ", url: nil)
+        return codeReply
+    }
+    func friendCodeOwner(code: String) async throws -> FriendCodeOwner { try await hit("friendCodeOwner"); return codeOwnerReply }
+    func inbox() async throws -> Inbox { try await hit("inbox"); return inboxReply }
+    func challenges() async throws -> ChallengesList { try await hit("challenges"); return challengesReply }
+    func createChallenge(_ challenge: NewChallenge) async throws -> Challenge {
+        try await hit("createChallenge")
+        createdChallenges.append(challenge)
+        return Challenge(id: createdChallenges.count, from: PlayerCard(userID: "user-1", username: "ian", color: "#0583D2"),
+                         to: PlayerCard(userID: challenge.toUserID ?? "", username: "friend", color: "#DD5144"),
+                         mode: challenge.mode.rawValue, boardSize: challenge.boardSize ?? 6, secondsPerMove: challenge.secondsPerMove ?? 0,
+                         roomCode: challenge.roomCode)
+    }
+    func acceptChallenge(id: Int) async throws -> ChallengeAccepted { try await hit("acceptChallenge"); acceptedChallenges.append(id); return acceptedChallenge }
+    func declineChallenge(id: Int) async throws { try await hit("declineChallenge"); declinedChallenges.append(id) }
+    func cancelChallenge(id: Int) async throws { try await hit("cancelChallenge"); cancelledChallenges.append(id) }
 }
 
 /// A matcher nothing calls in these tests.
