@@ -234,6 +234,7 @@ struct SquareOffApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var playPath = NavigationPath()
 
     var body: some View {
@@ -286,7 +287,8 @@ struct RootView: View {
         }
         .overlay(alignment: .top) {
             if let invite = app.social.liveInvite, !app.isCovered {
-                LiveInvitePrompt(invite: invite).padding(.top, 4)
+                // On iPad the tab bar sits at the top: the prompt goes under it, not over it.
+                LiveInvitePrompt(invite: invite).padding(.top, sizeClass == .regular ? 64 : 4)
             }
         }
         .animation(.easeOut(duration: 0.2), value: app.social.liveInvite?.id)
