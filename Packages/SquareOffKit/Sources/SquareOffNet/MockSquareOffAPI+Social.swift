@@ -19,13 +19,13 @@ struct MockSocial: Sendable {
 /// third, so every state of the Friends screen has something to show.
 public extension MockSquareOffAPI {
     /// The cast. `zoe` accepts at once (she "had already asked"); the others never answer.
-    static let socialDirectory: [PlayerCard] = [
-        PlayerCard(userID: "mock-user-mia", username: "mia", displayName: "Mia K.", color: "#DD5144"),
-        PlayerCard(userID: "mock-user-sam", username: "sam_plays", color: "#1DA462"),
-        PlayerCard(userID: "mock-user-lee", username: "lee", color: "#FFCD46"),
-        PlayerCard(userID: "mock-user-kai", username: "kai", color: "#8B5CF6"),
-        PlayerCard(userID: "mock-user-noa", username: "noa", displayName: "Noa", color: "#EC4899"),
-        PlayerCard(userID: "mock-user-zoe", username: "zoe", color: "#06B6D4"),
+    static let socialDirectory: [PlayerSummary] = [
+        PlayerSummary(userID: "mock-user-mia", username: "mia", displayName: "Mia K.", color: "#DD5144"),
+        PlayerSummary(userID: "mock-user-sam", username: "sam_plays", color: "#1DA462"),
+        PlayerSummary(userID: "mock-user-lee", username: "lee", color: "#FFCD46"),
+        PlayerSummary(userID: "mock-user-kai", username: "kai", color: "#8B5CF6"),
+        PlayerSummary(userID: "mock-user-noa", username: "noa", displayName: "Noa", color: "#EC4899"),
+        PlayerSummary(userID: "mock-user-zoe", username: "zoe", color: "#06B6D4"),
     ]
     /// `noa`'s add-me code, for the link flow.
     static let demoFriendCode = "ABCDEFGHJK"
@@ -77,7 +77,7 @@ public extension MockSquareOffAPI {
         guard (request.username == nil) != (request.code == nil) else {
             throw APIError.http(status: 422, body: #"{"detail":[{"msg":"Value error, send exactly one of username or code"}]}"#)
         }
-        let target: PlayerCard?
+        let target: PlayerSummary?
         if let username = request.username {
             target = card(username: username)
         } else {
@@ -375,17 +375,17 @@ public extension MockSquareOffAPI {
 
     private func isAccount(_ userID: String) -> Bool { users.contains { $0.id == userID } }
 
-    private func card(id: String) -> PlayerCard? {
+    private func card(id: String) -> PlayerSummary? {
         users.first { $0.id == id }?.card ?? Self.socialDirectory.first { $0.userID == id }
     }
 
-    private func card(username: String) -> PlayerCard? {
+    private func card(username: String) -> PlayerSummary? {
         let wanted = username.lowercased()
         return users.first { $0.username.lowercased() == wanted }?.card
             ?? Self.socialDirectory.first { $0.username.lowercased() == wanted }
     }
 
-    private func card(code: String) -> PlayerCard? {
+    private func card(code: String) -> PlayerSummary? {
         if code == Self.demoFriendCode { return Self.socialDirectory.first { $0.username == "noa" } }
         guard let owner = social.first(where: { $0.value.code == code })?.key else { return nil }
         return card(id: owner)

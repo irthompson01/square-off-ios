@@ -14,7 +14,7 @@ Square Off is a turn-based strategy board game. Everything below can be tried wi
 
 **Creating a password account.** The form is native. Because sign-up requires an anti-bot check (Cloudflare Turnstile) that only renders on our own domain, the small widget under the form is a web view of https://square-off.com/turnstile; nothing else about sign-up or sign-in uses a web view. After submitting, the account is pending until the link in the confirmation email is opened; that link opens the app's verification screen (universal link).
 
-**Account deletion.** Profile › Account › Delete account, two confirmations, then `POST /api/account/delete` removes the account; accounts created with Sign in with Apple re-authorise so the server can revoke the Apple token (guideline 5.1.1(v)).
+**Account deletion.** Profile › Manage account › Delete account, two confirmations, then `POST /api/account/delete` removes the account; accounts created with Sign in with Apple re-authorise so the server can revoke the Apple token (guideline 5.1.1(v)).
 
 **Feedback form** (Profile › Send feedback and the in-game menu) posts to our server; a contact email is optional.
 

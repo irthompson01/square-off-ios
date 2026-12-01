@@ -52,6 +52,7 @@ shots=(
   "07-stats|-demoScreen stats"
   "08-home|"
   "09-puzzle|-demoScreen puzzle -demoPuzzle combo-5x5-001 -demoPuzzleState hint"
+  "10-friends|-demoScreen friends"
 )
 
 capture() {   # family dir, device name

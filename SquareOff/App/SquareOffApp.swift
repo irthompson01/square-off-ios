@@ -69,7 +69,8 @@ struct SquareOffApp: App {
     /// `-demoScreen rules|setup|stats|profile|color|signin|register|checkEmail|verify|resend|forgot|feedback`
     /// (`-rulesSection <id>` with rules), `-demoScreen learn|lessons|puzzle|daily` (`-demoTrack <id>`,
     /// `-demoPuzzle <id>`), `-demoScreen friends|addFriend` (`-demoFriendCode <code>`), `-demoInvite YES`
-    /// (a friend's live invitation, mock backend), `-demoResetToken <token>`, `-demoVerifyToken <token>`,
+    /// (a friend's live invitation, mock backend), `-demoLogin <username> -demoPassword <password>`,
+    /// `-demoResetToken <token>`, `-demoVerifyToken <token>`,
     /// `-demoOnline host|guest|spectator|quickmatch` and `-backend production|local|mock`.
     private func openDemoGameIfRequested() {
         #if DEBUG
@@ -127,6 +128,14 @@ struct SquareOffApp: App {
         // `-demoVerifyToken <token>`: the verification sheet (a bad token shows the resend form).
         if let token = UserDefaults.standard.string(forKey: "demoVerifyToken") {
             app.pendingEmailVerification = VerifyToken(token: token)
+        }
+        // `-demoLogin <username> -demoPassword <password>`: sign in at launch on the chosen backend
+        // (for checks against the docker stack, where there is no way to type into the simulator).
+        if let name = UserDefaults.standard.string(forKey: "demoLogin"), let password = UserDefaults.standard.string(forKey: "demoPassword") {
+            Task {
+                await app.accounts.restore()
+                if app.account.profile?.username != name { try? await app.accounts.signIn(emailOrUsername: name, password: password) }
+            }
         }
         // `-demoInvite YES`: a friend invites the demo account into a bot room (mock backend).
         if UserDefaults.standard.bool(forKey: "demoInvite"), let mock = app.backend.api as? MockSquareOffAPI {

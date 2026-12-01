@@ -1,6 +1,6 @@
 # iOS plan: puzzles, friends and turn-based games
 
-Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1`, against the web repo at `c961a56`; 1.2 and 1.3 are not built yet.
+Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1` and 1.2 (friends) on `feature/friends-1.2`, both against the web repo at `c961a56`; 1.3 is not built yet.
 
 ### Where the build differs from this plan
 
@@ -18,6 +18,13 @@ Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1`, aga
 | Daily card always shown | Shown once the catalogue says the server runs a daily | A server without the puzzle routes (production before the web deploy) would only offer an error |
 | A daily reminder at a chosen time | A week of single local notifications, re-planned when the app comes forward and after a solve | A repeating notification cannot skip a day that is already solved |
 | `-demoScreen puzzle` | Also `learn`, `lessons`, `daily`, and `-demoPuzzleState` for a puzzle in a given state | Screenshots without a way to tap the simulator |
+| **1.2** One "inbox store" | `SocialCenter`: the inbox poll plus the friends list, blocks, the add-me code, settings and invitations | One place for everything the Friends tab and the badge read |
+| Live challenge: "pick a friend from the waiting room" | The host's waiting room lists friends with an Invite button; the invited player gets a prompt over the app and an Invitations row in Friends. Waving the prompt away declines the invitation | As on the web, where dismissing declines |
+| Username editing | Also an optional display name, and "Show when I'm online" in Preferences | Both are in the built contract |
+| The add-me link the server returns | The app builds the link from the code and its own site address | The server's URL follows the server's settings (it is a localhost address on the docker stack) |
+| The server's `PlayerCard` | Called `PlayerSummary` in Swift | The app already has a `PlayerCard` view |
+| Block list and add-me code fetched with the tab | Fetched once per account | Those routes allow 60 calls an hour |
+| Turn-based challenges in the inbox | Counted on the badge; no screen for them until 1.3 | 1.3 adds the games list |
 
 The web repo owns the API and data for both features and ships each phase first. Its two specs are `docs/todo/PUZZLES.md` (Track A) and `docs/todo/FRIENDS_AND_TURN_BASED.md` (Track B) in the web repo; they are the contract. This document says what iOS builds, in which release, and what each piece waits for.
 
@@ -75,7 +82,7 @@ The web repo owns the API and data for both features and ships each phase first.
 - **Deep link:** `/friends/add/<code>` (confirm before sending the request).
 - **API surface:** new methods on `SquareOffAPI`, DTOs, mock state, `SpyAPI` coverage and captured fixtures, following the existing parity conventions.
 
-**Tab layout (open question):** Play · Learn · Friends · Profile, with turn-based games listed inside Friends in 1.3.
+**Tab layout:** Play · Learn · Friends · Profile, as built; turn-based games are listed inside Friends in 1.3.
 
 ## 1.3 Turn-based games and push
 

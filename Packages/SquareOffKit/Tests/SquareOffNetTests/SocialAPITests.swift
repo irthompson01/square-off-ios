@@ -322,3 +322,79 @@ struct MockSocialTests {
         #expect(try await api.profile().publicName == nil)
     }
 }
+
+/// Opt-in: the friends routes on the local server through the real client, between the two
+/// local test accounts and nobody else. The password is not in this repo:
+/// `SQUAREOFF_LIVE_API=1 SQUAREOFF_TEST_PASSWORD=<it> swift test --filter LiveSocial`.
+@Suite("Live friends routes (local server)", .enabled(if: ProcessInfo.processInfo.environment["SQUAREOFF_LIVE_API"] == "1"
+                                                      && ProcessInfo.processInfo.environment["SQUAREOFF_TEST_PASSWORD"] != nil))
+struct LiveSocialTests {
+    private func signIn(_ username: String) async throws -> (api: LiveSquareOffAPI, id: String) {
+        let box = LiveTokenBox()
+        // No cookies, like the app: the server reads its session cookie before the bearer header,
+        // so two accounts sharing one cookie jar would both act as whoever logged in last.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let api = LiveSquareOffAPI(environment: .local, session: URLSession(configuration: configuration), tokenProvider: box)
+        let password = try #require(ProcessInfo.processInfo.environment["SQUAREOFF_TEST_PASSWORD"])
+        box.token = try #require(try await api.login(LoginRequest(emailOrUsername: username, password: password)).accessToken)
+        return (api, try await api.profile().id)
+    }
+
+    /// Strangers again: nothing between the two, whatever an earlier run left.
+    private func reset(_ me: LiveSquareOffAPI, _ other: String) async throws {
+        try? await me.unblockPlayer(userID: other)
+        try? await me.removeFriend(userID: other)
+        let lists = try await me.friends()
+        for request in lists.outgoing where request.to.userID == other { try? await me.cancelFriendRequest(id: request.id) }
+        for request in lists.incoming where request.from.userID == other { try? await me.declineFriendRequest(id: request.id) }
+    }
+
+    @Test func twoAccountsBecomeFriendsAndSeeEachOtherOnline() async throws {
+        let (blue, blueID) = try await signIn("friend_blue")
+        let (red, redID) = try await signIn("friend_red")
+        try await reset(blue, redID)
+        try await reset(red, blueID)
+
+        #expect(try await blue.sendFriendRequest(.username("friend_red")).status == "pending")
+        do {
+            _ = try await blue.sendFriendRequest(.username("friend_red"))
+            Issue.record("a second request was accepted")
+        } catch let error as APIError {
+            #expect(error.status == 409 && error.detail == "request_pending")
+        }
+        let inbox = try await red.inbox()
+        let request = try #require(inbox.friendRequests.first { $0.from.userID == blueID })
+        #expect(inbox.counts.friendRequests >= 1)
+        try await red.acceptFriendRequest(id: request.id)
+
+        // Each poll is a heartbeat: after red's, blue sees red online.
+        _ = try await red.inbox()
+        #expect(try await blue.inbox().friendsOnline.contains(redID))
+        #expect(try await blue.friends().friends.contains { $0.card.userID == redID && $0.online })
+
+        let code = try await blue.friendCode()
+        let owner = try await red.friendCodeOwner(code: code.code)
+        #expect(owner.card.userID == blueID && owner.alreadyFriends && !owner.isSelf)
+
+        let settings = try await red.updateAccountSettings(AccountSettingsUpdate(showOnline: false))
+        #expect(!settings.showOnline)
+        _ = try await red.inbox()
+        #expect(try await blue.inbox().friendsOnline.contains(redID) == false, "red asked not to be shown")
+        _ = try await red.updateAccountSettings(AccountSettingsUpdate(showOnline: true))
+
+        // Blocking ends the friendship quietly; unblocking does not bring it back.
+        try await red.blockPlayer(userID: blueID)
+        #expect(try await red.blockedPlayers().contains { $0.card.userID == blueID })
+        #expect(try await blue.friends().friends.contains { $0.card.userID == redID } == false)
+        try await red.unblockPlayer(userID: blueID)
+
+        // Leave the two as friends for the next run and for the app.
+        try await reset(blue, redID)
+        _ = try await blue.sendFriendRequest(.username("friend_red"))
+        let again = try #require(try await red.friends().incoming.first { $0.from.userID == blueID })
+        try await red.acceptFriendRequest(id: again.id)
+        #expect(try await red.friends().friends.contains { $0.card.userID == blueID })
+    }
+}

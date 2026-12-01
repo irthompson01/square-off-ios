@@ -66,7 +66,7 @@ public actor MockSquareOffAPI: SquareOffAPI {
                                    publicName: publicName, usernameChangeAvailableAt: wait)
         }
 
-        var card: PlayerCard { PlayerCard(userID: id, username: username, displayName: publicName, color: color) }
+        var card: PlayerSummary { PlayerSummary(userID: id, username: username, displayName: publicName, color: color) }
     }
 
     struct Seat: Sendable {

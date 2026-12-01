@@ -5,7 +5,7 @@ import Foundation
 // 401 `account_required`. Timestamps are UTC strings with a `+00:00` offset.
 
 /// How one player appears to another: the handle, an optional display name and a colour.
-public struct PlayerCard: Codable, Sendable, Hashable, Identifiable {
+public struct PlayerSummary: Codable, Sendable, Hashable, Identifiable {
     public let userID: String
     public let username: String
     /// The optional name shown under the handle; nil for most players.
@@ -30,14 +30,14 @@ public struct PlayerCard: Codable, Sendable, Hashable, Identifiable {
 }
 
 public struct Friend: Codable, Sendable, Hashable, Identifiable {
-    public let card: PlayerCard
+    public let card: PlayerSummary
     public let friendsSince: String
     /// True when the friend was seen in the last minute and a half and shows their presence.
     public let online: Bool
 
     public var id: String { card.userID }
 
-    public init(card: PlayerCard, friendsSince: String, online: Bool) {
+    public init(card: PlayerSummary, friendsSince: String, online: Bool) {
         self.card = card
         self.friendsSince = friendsSince
         self.online = online
@@ -49,7 +49,7 @@ public struct Friend: Codable, Sendable, Hashable, Identifiable {
     }
 
     public init(from decoder: Decoder) throws {
-        card = try PlayerCard(from: decoder)
+        card = try PlayerSummary(from: decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         friendsSince = try c.decodeIfPresent(String.self, forKey: .friendsSince) ?? ""
         online = try c.decodeIfPresent(Bool.self, forKey: .online) ?? false
@@ -67,9 +67,9 @@ public struct Friend: Codable, Sendable, Hashable, Identifiable {
 public struct IncomingFriendRequest: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
     public let createdAt: String
-    public let from: PlayerCard
+    public let from: PlayerSummary
 
-    public init(id: Int, createdAt: String, from: PlayerCard) {
+    public init(id: Int, createdAt: String, from: PlayerSummary) {
         self.id = id
         self.createdAt = createdAt
         self.from = from
@@ -86,9 +86,9 @@ public struct IncomingFriendRequest: Codable, Sendable, Hashable, Identifiable {
 public struct OutgoingFriendRequest: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
     public let createdAt: String
-    public let to: PlayerCard
+    public let to: PlayerSummary
 
-    public init(id: Int, createdAt: String, to: PlayerCard) {
+    public init(id: Int, createdAt: String, to: PlayerSummary) {
         self.id = id
         self.createdAt = createdAt
         self.to = to
@@ -134,23 +134,23 @@ public struct SendFriendRequest: Codable, Sendable, Equatable {
 /// `status` is `pending`, or `accepted` when the other player had already asked.
 public struct FriendRequestResult: Codable, Sendable, Equatable {
     public let status: String
-    public let user: PlayerCard
+    public let user: PlayerSummary
 
     public var isAccepted: Bool { status == "accepted" }
 
-    public init(status: String, user: PlayerCard) {
+    public init(status: String, user: PlayerSummary) {
         self.status = status
         self.user = user
     }
 }
 
 public struct BlockedPlayer: Codable, Sendable, Hashable, Identifiable {
-    public let card: PlayerCard
+    public let card: PlayerSummary
     public let blockedAt: String
 
     public var id: String { card.userID }
 
-    public init(card: PlayerCard, blockedAt: String) {
+    public init(card: PlayerSummary, blockedAt: String) {
         self.card = card
         self.blockedAt = blockedAt
     }
@@ -158,7 +158,7 @@ public struct BlockedPlayer: Codable, Sendable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey { case blockedAt = "blocked_at" }
 
     public init(from decoder: Decoder) throws {
-        card = try PlayerCard(from: decoder)
+        card = try PlayerSummary(from: decoder)
         blockedAt = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .blockedAt) ?? ""
     }
 
@@ -248,11 +248,11 @@ public struct FriendCode: Codable, Sendable, Equatable {
 
 /// `GET /friends/code/{code}`: who a code belongs to, before anything is sent.
 public struct FriendCodeOwner: Codable, Sendable, Equatable {
-    public let card: PlayerCard
+    public let card: PlayerSummary
     public let isSelf: Bool
     public let alreadyFriends: Bool
 
-    public init(card: PlayerCard, isSelf: Bool, alreadyFriends: Bool) {
+    public init(card: PlayerSummary, isSelf: Bool, alreadyFriends: Bool) {
         self.card = card
         self.isSelf = isSelf
         self.alreadyFriends = alreadyFriends
@@ -264,7 +264,7 @@ public struct FriendCodeOwner: Codable, Sendable, Equatable {
     }
 
     public init(from decoder: Decoder) throws {
-        card = try PlayerCard(from: decoder)
+        card = try PlayerSummary(from: decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         isSelf = try c.decodeIfPresent(Bool.self, forKey: .isSelf) ?? false
         alreadyFriends = try c.decodeIfPresent(Bool.self, forKey: .alreadyFriends) ?? false
@@ -396,7 +396,7 @@ public struct Inbox: Codable, Sendable, Equatable {
 
     public struct ChallengeEntry: Codable, Sendable, Hashable, Identifiable {
         public let id: Int
-        public let from: PlayerCard
+        public let from: PlayerSummary
         public let mode: String
         public let boardSize: Int
         public let secondsPerMove: Int
@@ -406,7 +406,7 @@ public struct Inbox: Codable, Sendable, Equatable {
 
         public var isLive: Bool { mode == ChallengeMode.live.rawValue }
 
-        public init(id: Int, from: PlayerCard, mode: String, boardSize: Int, secondsPerMove: Int, roomCode: Int?, expiresAt: String) {
+        public init(id: Int, from: PlayerSummary, mode: String, boardSize: Int, secondsPerMove: Int, roomCode: Int?, expiresAt: String) {
             self.id = id
             self.from = from
             self.mode = mode
@@ -427,7 +427,7 @@ public struct Inbox: Codable, Sendable, Equatable {
 
     public struct GameEntry: Codable, Sendable, Hashable, Identifiable {
         public let gameID: Int
-        public let opponent: PlayerCard
+        public let opponent: PlayerSummary
         public let boardSize: Int
         public let ply: Int
         public let yourMove: Bool
@@ -435,7 +435,7 @@ public struct Inbox: Codable, Sendable, Equatable {
 
         public var id: Int { gameID }
 
-        public init(gameID: Int, opponent: PlayerCard, boardSize: Int, ply: Int, yourMove: Bool, deadlineAt: String?) {
+        public init(gameID: Int, opponent: PlayerSummary, boardSize: Int, ply: Int, yourMove: Bool, deadlineAt: String?) {
             self.gameID = gameID
             self.opponent = opponent
             self.boardSize = boardSize
@@ -499,8 +499,8 @@ public struct Inbox: Codable, Sendable, Equatable {
 /// A challenge as its two players see it.
 public struct Challenge: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
-    public let from: PlayerCard
-    public let to: PlayerCard
+    public let from: PlayerSummary
+    public let to: PlayerSummary
     public let mode: String
     public let boardSize: Int
     public let secondsPerMove: Int
@@ -514,7 +514,7 @@ public struct Challenge: Codable, Sendable, Hashable, Identifiable {
 
     public var isLive: Bool { mode == ChallengeMode.live.rawValue }
 
-    public init(id: Int, from: PlayerCard, to: PlayerCard, mode: String, boardSize: Int, secondsPerMove: Int, roomCode: Int? = nil,
+    public init(id: Int, from: PlayerSummary, to: PlayerSummary, mode: String, boardSize: Int, secondsPerMove: Int, roomCode: Int? = nil,
                 firstMover: String = "random", status: String = "pending", gameID: Int? = nil, rematchOfGameID: Int? = nil,
                 createdAt: String = "", expiresAt: String = "") {
         self.id = id

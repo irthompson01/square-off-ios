@@ -26,6 +26,9 @@ Debug shortcuts (Product › Scheme › Edit Scheme… › Run › Arguments):
 | `-demoScreen setup\|rules\|signin\|register\|checkEmail\|verify\|resend\|profile\|stats\|color\|forgot\|feedback` | open a screen or sheet (`-rulesSection <id>` with rules) |
 | `-demoScreen learn\|lessons\|puzzle\|daily` | the Learn tab, a lesson track (`-demoTrack <id>`), a lesson puzzle (`-demoPuzzle <id>`) or today's puzzle |
 | `-demoPuzzleState hint\|wrong\|refuted\|solution\|solved\|play` | with `-demoScreen puzzle`: the puzzle in that state at once; nothing is recorded. `play` (also with `daily`) plays the solution with the real pauses and records the attempt |
+| `-demoScreen friends\|addFriend` | the Friends tab, or the sheet an add-me link opens (`-demoFriendCode <code>`); pair with `-demoSignedIn YES` |
+| `-demoInvite YES` | mock backend: a friend invites the demo account into a bot room, so the live-invitation prompt shows |
+| `-demoLogin <username> -demoPassword <password>` | sign in at launch on the chosen backend (for checks against the docker stack) |
 | `-demoSignedIn YES` | restore the mock `demo` account at launch (pair with `-demoScreen profile\|stats`) |
 | `-demoResetToken mock-reset-token-0123456789` | the reset-password sheet, as a universal link would open it |
 | `-demoVerifyToken mock-verify-token-0123456789` | the email-verification sheet (any other token shows the failure + resend state) |
@@ -113,6 +116,16 @@ Lesson puzzles ship inside the app; the daily puzzle comes from the server. The 
 - **Where the code is:** the format, the attempt state machine (`PuzzleRun`, a port of the web's `puzzle-session.ts`) and the wording are in `SquareOffCore/Puzzles`; progress, the streak, cached dailies and the offline attempt queue are in `Services/PuzzleCenter.swift`; the screens are in `Features/Puzzles`.
 - **Daily reminder:** Profile › Preferences. A local notification, so it needs notification permission but no push service (`Services/DailyReminder.swift`).
 
+## Friends
+
+Friends, presence and invitations need a signed-in account; guests see a prompt to sign in. The contract is the web repo's `docs/todo/FRIENDS_AND_TURN_BASED.md`.
+
+- **One polled route.** `SocialCenter` (`Services/SocialCenter.swift`) polls `GET /inbox` at the pace the server asks for while the app is in front. That poll is also the presence heartbeat, so it stops in the background and the player then reads as offline. It drives the Friends tab badge and the online dots.
+- **Routes with a low limit are cached.** The add-me code and the block list are fetched once per account (60 calls an hour on the server).
+- **The mock backend has a cast** (`MockSquareOffAPI+Social.swift`): the demo account starts with two friends and one request; `zoe` accepts at once, the others never answer; `noa`'s add-me code is `ABCDEFGHJK`.
+- **Fixtures:** `scripts/capture_social_fixtures.py --password <local test password>` captures the routes between the two local test accounts, `friend_blue` and `friend_red`, and filters every list down to those two, so no other player lands in this repo. It needs `websockets` (the backend's venv has it) to host the room for the live invitation.
+- **Live test through the real client:** `SQUAREOFF_LIVE_API=1 SQUAREOFF_TEST_PASSWORD=<it> swift test --filter LiveSocial` (in `Packages/SquareOffKit`).
+
 ## Command line
 
 `xcode-select` on this machine may point at the Command Line Tools, which lack `xcodebuild`, `simctl` and the Swift Testing module. Either run `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` once, or prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`:
@@ -136,9 +149,11 @@ SquareOff/                App target (SwiftUI)
   Features/Online         RoomCoordinator (lobby), OnlineGameSession, OnlineConnection, OnlinePanel, WaitingRoomView
   Features/Learn          Accordion rulebook with the web's 13 scripted demo boards
   Features/Puzzles        Learn tab root, lesson tracks, the puzzle player (laid out like a game), the daily
+  Features/Friends        Friends tab, add-me link sheet, report sheet, live-invitation prompt, waiting-room invites
   Features/Profile        Auth card, profile rows + inline edit, StatsView (donut, filters, history), ReplayView
   Services/               SoundPlayer (SFX), MusicPlayer (loop), LocalGameStore (Continue game),
-                          PuzzleCenter (progress, streak, attempt queue), DailyReminder (local notification)
+                          PuzzleCenter (progress, streak, attempt queue), DailyReminder (local notification),
+                          SocialCenter (inbox polling, friends, invitations)
 Packages/SquareOffKit/
   SquareOffCore           Rules engine + CPU/ (port of server/src/routes/model.py)
   SquareOffNet            REST contract (Live + stateful Mock), MatcherAPI, WS/ (wire types, Game bridge,
