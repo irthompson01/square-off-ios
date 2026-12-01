@@ -1,6 +1,6 @@
 # iOS plan: puzzles, friends and turn-based games
 
-Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1` and 1.2 (friends) on `feature/friends-1.2`, both against the web repo at `c961a56`; 1.3 is not built yet.
+Written 2026-11-27. Status: all three releases are built, each on its own branch (`feature/puzzles-1.1`, `feature/friends-1.2`, `feature/turn-based-1.3`), against the web repo at `c961a56`. None is merged, uploaded or deployed.
 
 ### Where the build differs from this plan
 
@@ -25,6 +25,16 @@ Written 2026-11-27. Status: 1.1 (puzzles) is built on `feature/puzzles-1.1` and 
 | The server's `PlayerCard` | Called `PlayerSummary` in Swift | The app already has a `PlayerCard` view |
 | Block list and add-me code fetched with the tab | Fetched once per account | Those routes allow 60 calls an hour |
 | Turn-based challenges in the inbox | Counted on the badge; no screen for them until 1.3 | 1.3 adds the games list |
+| **1.3** `AsyncGameSession` conforms to `GamePresenting` | `TurnBasedGameSession` with its own screen, sharing `GameBoard` and the player cards | Same reason as puzzles: the game screen has no action row on phones, and the owner asked for the live-game layout with the buttons on screen |
+| "Moves are confirmed, sent with the current ply" | As planned; in addition any refusal reloads the game, and a tap on the selected tile lets go of it | The server's position is the truth after a refusal |
+| "Every few seconds while the opponent is online, slower otherwise" | 5 s and 30 s, and only while the opponent is to move | The web's numbers and rule |
+| Push sent for the first move | No "your move" push for the first move of a game; "challenge accepted" covers it | Server change |
+| "Game over" push to both players | To the player who did not end the game (both on a timeout) | Server change |
+| Permission "at a sensible moment" | On the first challenge sent or accepted, and when a notification switch is turned on | |
+| Tap routing through `DeepLink` | Routed by the payload's `type` and ids (`PushRoute`); the payload's URL follows the server's settings | On the docker stack that URL is a localhost address |
+| `PrivacyInfo.xcprivacy` reviewed | Device ID (the push token) is declared in the manifest; the matching answer in App Store Connect is an owner step | `docs/app-store/release-1.3.md` |
+| Provisioning profile regenerated, signed `make release-check` | Not done: the Push capability on the App ID and the profile are the owner's, and the Mac's screen was locked, which stalls signing | See "What only the owner can do" in `docs/app-store/release-1.3.md` |
+| Rematch shown on the finished game | Offered once per game from the game screen; the offer is an ordinary challenge on the other side | The contract has no "pending rematch" on the game object |
 
 The web repo owns the API and data for both features and ships each phase first. Its two specs are `docs/todo/PUZZLES.md` (Track A) and `docs/todo/FRIENDS_AND_TURN_BASED.md` (Track B) in the web repo; they are the contract. This document says what iOS builds, in which release, and what each piece waits for.
 

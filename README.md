@@ -27,6 +27,7 @@ Debug shortcuts (Product › Scheme › Edit Scheme… › Run › Arguments):
 | `-demoScreen learn\|lessons\|puzzle\|daily` | the Learn tab, a lesson track (`-demoTrack <id>`), a lesson puzzle (`-demoPuzzle <id>`) or today's puzzle |
 | `-demoPuzzleState hint\|wrong\|refuted\|solution\|solved\|play` | with `-demoScreen puzzle`: the puzzle in that state at once; nothing is recorded. `play` (also with `daily`) plays the solution with the real pauses and records the attempt |
 | `-demoScreen friends\|addFriend` | the Friends tab, or the sheet an add-me link opens (`-demoFriendCode <code>`); pair with `-demoSignedIn YES` |
+| `-demoScreen turnGame` | a turn-based game full screen (`-demoTurnGame <id>`; on the mock, 4002 is the demo account's game to move in) |
 | `-demoInvite YES` | mock backend: a friend invites the demo account into a bot room, so the live-invitation prompt shows |
 | `-demoLogin <username> -demoPassword <password>` | sign in at launch on the chosen backend (for checks against the docker stack) |
 | `-demoSignedIn YES` | restore the mock `demo` account at launch (pair with `-demoScreen profile\|stats`) |
@@ -126,6 +127,23 @@ Friends, presence and invitations need a signed-in account; guests see a prompt 
 - **Fixtures:** `scripts/capture_social_fixtures.py --password <local test password>` captures the routes between the two local test accounts, `friend_blue` and `friend_red`, and filters every list down to those two, so no other player lands in this repo. It needs `websockets` (the backend's venv has it) to host the room for the live invitation.
 - **Live test through the real client:** `SQUAREOFF_LIVE_API=1 SQUAREOFF_TEST_PASSWORD=<it> swift test --filter LiveSocial` (in `Packages/SquareOffKit`).
 
+## Turn-based games and push
+
+Turn-based games are between friends, with the server as the referee.
+
+- **The board is replayed, never stored.** The game object has participants and a turn list and no scores; `TurnBasedGame.replay()` rebuilds the position through the rules engine. A tap selects a tile, Confirm sends it with the number of moves this device has seen, and the server's answer replaces local state (`Features/TurnBased/TurnBasedGameSession.swift`). Any refusal shows its reason and reloads.
+- **Polling.** While the opponent is to move, the game is asked "anything since ply N?" every 5 s when they are online and every 30 s otherwise. While it is this player's move nothing is polled.
+- **Push** (`Services/PushCenter.swift`). Permission is asked on the first challenge sent or accepted. The token is registered for the signed-in account (`sandbox` in Debug builds, `production` otherwise) and removed before sign-out. A tap is routed by the payload's `type` and ids, not by its `url`. The app icon's badge follows the inbox.
+- **Trying a push on the simulator:** allow notifications in the app, then
+  ```bash
+  xcrun simctl push booted com.novastrada.squareoff payload.json
+  ```
+  with `{"aps":{"alert":{"title":"Your move","body":"mia moved. It is your turn."},"sound":"default"},"type":"your_move","game_id":4002}`.
+- **The mock's cast plays back:** they accept a challenge and answer a move about four seconds later, and `sam_plays` never moves, so a "their move" game stays put.
+- **Fixtures:** `scripts/capture_correspondence_fixtures.py --password <local test password>` plays three short games between the two local test accounts.
+- **Live test through the real client:** `SQUAREOFF_LIVE_API=1 SQUAREOFF_TEST_PASSWORD=<it> swift test --filter LiveTurnBased`.
+- **What needs the owner before a signed build:** `docs/app-store/release-1.3.md`.
+
 ## Command line
 
 `xcode-select` on this machine may point at the Command Line Tools, which lack `xcodebuild`, `simctl` and the Swift Testing module. Either run `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` once, or prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`:
@@ -150,10 +168,12 @@ SquareOff/                App target (SwiftUI)
   Features/Learn          Accordion rulebook with the web's 13 scripted demo boards
   Features/Puzzles        Learn tab root, lesson tracks, the puzzle player (laid out like a game), the daily
   Features/Friends        Friends tab, add-me link sheet, report sheet, live-invitation prompt, waiting-room invites
+  Features/TurnBased      Turn-based game session and screen, challenge sheet, the games sections in Friends
   Features/Profile        Auth card, profile rows + inline edit, StatsView (donut, filters, history), ReplayView
   Services/               SoundPlayer (SFX), MusicPlayer (loop), LocalGameStore (Continue game),
                           PuzzleCenter (progress, streak, attempt queue), DailyReminder (local notification),
-                          SocialCenter (inbox polling, friends, invitations)
+                          SocialCenter (inbox polling, friends, invitations, game lists),
+                          PushCenter (permission, device token, tap routing)
 Packages/SquareOffKit/
   SquareOffCore           Rules engine + CPU/ (port of server/src/routes/model.py)
   SquareOffNet            REST contract (Live + stateful Mock), MatcherAPI, WS/ (wire types, Game bridge,
