@@ -189,7 +189,10 @@ struct TurnBasedGameView: View {
                     .font(.subheadline).foregroundStyle(Theme.foregroundSecondary)
             }
             statusStrip(game).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            cards(board)
+            // Full-width cards here: usernames are who the players are, and two side by side cut them off.
+            ForEach(board.players) { player in
+                PlayerCard(player: player, variant: .sidebar, isActive: session.seatToMove == player.id, isMine: player.id == session.mySeat)
+            }
             Spacer(minLength: 0)
             if game.isActive {
                 Button { confirmResign = true } label: { Label("Resign", systemImage: "flag") }
