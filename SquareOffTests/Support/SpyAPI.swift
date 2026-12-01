@@ -254,6 +254,81 @@ actor SpyAPI: SquareOffAPI {
     func acceptChallenge(id: Int) async throws -> ChallengeAccepted { try await hit("acceptChallenge"); acceptedChallenges.append(id); return acceptedChallenge }
     func declineChallenge(id: Int) async throws { try await hit("declineChallenge"); declinedChallenges.append(id) }
     func cancelChallenge(id: Int) async throws { try await hit("cancelChallenge"); cancelledChallenges.append(id) }
+
+    // MARK: Turn-based games and devices
+
+    /// A 6×6 game between `ian` (slot 1, participant 11) and `mia` (slot 2, participant 12).
+    static func turnGame(id: Int = 7, turns: [(Int, Int)] = [], status: String = "active", yourSlot: Int = 1,
+                         winner: Int? = nil, deadline: String? = "2026-12-03T12:00:00+00:00") -> TurnBasedGame {
+        let active = status == "active"
+        return TurnBasedGame(
+            gameID: id, status: status, boardSize: 6, secondsPerMove: 259_200, ply: turns.count, yourParticipantID: 10 + yourSlot,
+            toMoveParticipantID: active ? 11 + turns.count % 2 : nil, deadlineAt: active ? deadline : nil,
+            endedAt: active ? nil : "2026-11-30T12:00:00+00:00",
+            result: active ? nil : TurnBasedResult(reason: status, winnerParticipantID: winner),
+            serverTime: "2026-11-30T12:00:00+00:00",
+            participants: [.init(participantID: 11, boardSlotID: 1, displayName: "ian", color: "#0583D2", userID: "user-1"),
+                           .init(participantID: 12, boardSlotID: 2, displayName: "mia", color: "#DD5144", userID: "user-mia")],
+            turns: turns.enumerated().map { index, cell in .init(turnNumber: index + 1, boardSlotID: index % 2 + 1, rowIndex: cell.0, colIndex: cell.1) })
+    }
+
+    static func turnSummary(id: Int, yourMove: Bool, status: String = "active", opponent: PlayerSummary = SpyAPI.mia, youWon: Bool? = nil) -> TurnBasedGameSummary {
+        TurnBasedGameSummary(gameID: id, status: status, boardSize: 6, secondsPerMove: 259_200, ply: 4, yourMove: yourMove,
+                             deadlineAt: status == "active" ? "2026-12-03T12:00:00+00:00" : nil, endedAt: status == "active" ? nil : "2026-11-30T12:00:00+00:00",
+                             result: status == "active" ? nil : TurnBasedResult(reason: status, winnerParticipantID: nil, youWon: youWon),
+                             yourParticipantID: 11, opponent: opponent)
+    }
+
+    var activeGamesReply: [TurnBasedGameSummary] = []
+    var finishedGamesReply: [TurnBasedGameSummary] = []
+    /// The game the server holds: reads return it, moves and resignations change it.
+    var gameReply: TurnBasedGame? = SpyAPI.turnGame()
+    private(set) var gameReads: [Int?] = []
+    private(set) var moveRequests: [(gameID: Int, cell: Cell, ply: Int)] = []
+    private(set) var resignedGames: [Int] = []
+    private(set) var registeredDevices: [DeviceRegistration] = []
+    private(set) var unregisteredDevices: [String] = []
+
+    func setActiveGames(_ games: [TurnBasedGameSummary]) { activeGamesReply = games }
+    func setFinishedGames(_ games: [TurnBasedGameSummary]) { finishedGamesReply = games }
+    func setGameReply(_ game: TurnBasedGame?) { gameReply = game }
+
+    func turnBasedGames(status: String, limit: Int, offset: Int) async throws -> [TurnBasedGameSummary] {
+        try await hit("turnBasedGames")
+        return status == "active" ? activeGamesReply : finishedGamesReply
+    }
+    func turnBasedGame(id: Int, sincePly: Int?) async throws -> TurnBasedGame? {
+        try await hit("turnBasedGame")
+        gameReads.append(sincePly)
+        guard let gameReply else { throw APIError.http(status: 404, body: #"{"detail":"game_not_found"}"#) }
+        if let sincePly, sincePly == gameReply.ply, gameReply.isActive { return nil }
+        return gameReply
+    }
+    func playTurnBasedMove(gameID: Int, cell: Cell, ply: Int) async throws -> TurnBasedGame {
+        try await hit("playTurnBasedMove")
+        moveRequests.append((gameID, cell, ply))
+        guard let game = gameReply else { throw APIError.http(status: 404, body: #"{"detail":"game_not_found"}"#) }
+        let turns = game.turns.map { ($0.rowIndex, $0.colIndex) } + [(cell.row, cell.col)]
+        let next = SpyAPI.turnGame(id: game.gameID, turns: turns, yourSlot: game.yourParticipantID - 10)
+        gameReply = next
+        let scored = (try? next.replay())?.moves.last
+        return TurnBasedGame(gameID: next.gameID, status: next.status, boardSize: next.boardSize, secondsPerMove: next.secondsPerMove, ply: next.ply,
+                             yourParticipantID: next.yourParticipantID, toMoveParticipantID: next.toMoveParticipantID, deadlineAt: next.deadlineAt,
+                             participants: next.participants, turns: next.turns,
+                             move: .init(scoreIncrease: scored?.scoreIncrease ?? 0, multiplierIncrease: scored?.multiplierIncrease ?? 0))
+    }
+    func resignTurnBasedGame(id: Int) async throws -> TurnBasedGame {
+        try await hit("resignTurnBasedGame")
+        resignedGames.append(id)
+        guard let game = gameReply else { throw APIError.http(status: 404, body: #"{"detail":"game_not_found"}"#) }
+        let turns = game.turns.map { ($0.rowIndex, $0.colIndex) }
+        let ended = SpyAPI.turnGame(id: id, turns: turns, status: turns.count < 2 ? "aborted" : "resigned", yourSlot: game.yourParticipantID - 10,
+                                    winner: turns.count < 2 ? nil : game.opponent?.participantID)
+        gameReply = ended
+        return ended
+    }
+    func registerDevice(_ registration: DeviceRegistration) async throws { try await hit("registerDevice"); registeredDevices.append(registration) }
+    func unregisterDevice(token: String) async throws { try await hit("unregisterDevice"); unregisteredDevices.append(token) }
 }
 
 /// A matcher nothing calls in these tests.

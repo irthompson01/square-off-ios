@@ -1,0 +1,75 @@
+{
+    "games": [
+        {
+            "game_id": 2732,
+            "status": "aborted",
+            "board_size": 8,
+            "seconds_per_move": 604800,
+            "ply": 0,
+            "your_move": false,
+            "deadline_at": null,
+            "ended_at": "2026-12-01T00:34:25.605191+00:00",
+            "started_at": "2026-12-01T00:34:25.600212+00:00",
+            "result": {
+                "reason": "aborted",
+                "winner_participant_id": null,
+                "you_won": false
+            },
+            "your_participant_id": 5027,
+            "opponent": {
+                "user_id": "e9076f99-498a-43df-9ec6-65ffbbb943c4",
+                "username": "friend_red",
+                "display_name": null,
+                "color": "#0583D2"
+            }
+        },
+        {
+            "game_id": 2731,
+            "status": "finished",
+            "board_size": 6,
+            "seconds_per_move": 86400,
+            "ply": 36,
+            "your_move": false,
+            "deadline_at": null,
+            "ended_at": "2026-12-01T00:34:25.583633+00:00",
+            "started_at": "2026-12-01T00:34:25.397648+00:00",
+            "result": {
+                "reason": "finished",
+                "winner_participant_id": null,
+                "you_won": false
+            },
+            "your_participant_id": 5026,
+            "opponent": {
+                "user_id": "e9076f99-498a-43df-9ec6-65ffbbb943c4",
+                "username": "friend_red",
+                "display_name": null,
+                "color": "#0583D2"
+            }
+        },
+        {
+            "game_id": 2730,
+            "status": "resigned",
+            "board_size": 6,
+            "seconds_per_move": 86400,
+            "ply": 7,
+            "your_move": false,
+            "deadline_at": null,
+            "ended_at": "2026-12-01T00:34:25.378026+00:00",
+            "started_at": "2026-12-01T00:34:25.265419+00:00",
+            "result": {
+                "reason": "resigned",
+                "winner_participant_id": 5023,
+                "you_won": true
+            },
+            "your_participant_id": 5023,
+            "opponent": {
+                "user_id": "e9076f99-498a-43df-9ec6-65ffbbb943c4",
+                "username": "friend_red",
+                "display_name": null,
+                "color": "#0583D2"
+            }
+        }
+    ],
+    "limit": 10,
+    "offset": 0
+}

@@ -140,6 +140,26 @@ public protocol SquareOffAPI: Sendable {
     func declineChallenge(id: Int) async throws
     /// Withdraws a challenge the caller sent.
     func cancelChallenge(id: Int) async throws
+
+    // MARK: correspondenceAPI (turn-based games; signed-in accounts only)
+    /// `GET /correspondence?status=active|finished`. Active games come with the caller's moves
+    /// first, then the nearest deadline; finished ones newest first.
+    func turnBasedGames(status: String, limit: Int, offset: Int) async throws -> [TurnBasedGameSummary]
+    /// `GET /correspondence/{id}`. With `sincePly`, nil means "nothing has changed" (204).
+    /// 404 `game_not_found`, 403 `not_a_player`.
+    func turnBasedGame(id: Int, sincePly: Int?) async throws -> TurnBasedGame?
+    /// `POST /correspondence/{id}/moves`. 409 `game_over`, `stale_ply`, `not_your_turn`,
+    /// `tile_occupied`; 422 `invalid_move`. Sending the same move twice is answered, not replayed.
+    func playTurnBasedMove(gameID: Int, cell: Cell, ply: Int) async throws -> TurnBasedGame
+    /// `POST /correspondence/{id}/resign` (409 `game_over`). Before both players have moved the
+    /// game is aborted instead and does not count.
+    func resignTurnBasedGame(id: Int) async throws -> TurnBasedGame
+
+    // MARK: devices
+    /// `PUT /devices`: registers this device's push token for the account (422 `invalid_device`).
+    func registerDevice(_ registration: DeviceRegistration) async throws
+    /// `DELETE /devices/{token}`: call before logging out; `/logout` leaves tokens in place.
+    func unregisterDevice(token: String) async throws
 }
 
 public enum APIError: Error, Equatable {

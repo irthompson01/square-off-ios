@@ -1,0 +1,26 @@
+{
+    "detail": [
+        {
+            "type": "missing",
+            "loc": [
+                "body",
+                "col"
+            ],
+            "msg": "Field required",
+            "input": {
+                "row": 1
+            }
+        },
+        {
+            "type": "missing",
+            "loc": [
+                "body",
+                "ply"
+            ],
+            "msg": "Field required",
+            "input": {
+                "row": 1
+            }
+        }
+    ]
+}

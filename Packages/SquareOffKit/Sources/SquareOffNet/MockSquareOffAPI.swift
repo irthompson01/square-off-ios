@@ -124,6 +124,13 @@ public actor MockSquareOffAPI: SquareOffAPI {
     /// Friends, requests, blocks and challenges by user id (`MockSquareOffAPI+Social.swift`).
     var social: [String: MockSocial] = [:]
     var nextSocialID = 1
+    /// Turn-based games by id, and push tokens by user id (`MockSquareOffAPI+Correspondence.swift`).
+    var turnGames: [Int: MockTurnGame] = [:]
+    var deviceTokens: [String: Set<String>] = [:]
+    /// How long a cast member takes to accept a challenge or answer a move.
+    public var castReplyDelay: TimeInterval = 4
+
+    public func setCastReplyDelay(_ delay: TimeInterval) { castReplyDelay = delay }
     /// Guest sessions by player id (minted by `createGuest`, or by `/start` for id-less seats).
     private var guestSessions: [String: GuestSession] = [:]
     /// Guest id → the account that absorbed its games (`claimGuest`).
@@ -351,7 +358,9 @@ public actor MockSquareOffAPI: SquareOffAPI {
             users[index].lastName = ""
         }
         puzzleAttempts[user.id] = nil
+        forfeitTurnGames(of: user.id)
         purgeSocial(of: user.id)
+        deviceTokens[user.id] = nil
         if let token = tokenProvider?.accessToken() ?? sessionToken { revokedTokens.insert(token) }
         sessionToken = nil
         return MessageResponse(message: "Account deleted")

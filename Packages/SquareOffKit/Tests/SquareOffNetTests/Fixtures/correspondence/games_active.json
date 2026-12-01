@@ -1,0 +1,25 @@
+{
+    "games": [
+        {
+            "game_id": 2730,
+            "status": "active",
+            "board_size": 6,
+            "seconds_per_move": 86400,
+            "ply": 0,
+            "your_move": true,
+            "deadline_at": "2026-12-02T00:34:25.265419+00:00",
+            "ended_at": null,
+            "started_at": "2026-12-01T00:34:25.265419+00:00",
+            "result": null,
+            "your_participant_id": 5023,
+            "opponent": {
+                "user_id": "e9076f99-498a-43df-9ec6-65ffbbb943c4",
+                "username": "friend_red",
+                "display_name": null,
+                "color": "#0583D2"
+            }
+        }
+    ],
+    "limit": 25,
+    "offset": 0
+}

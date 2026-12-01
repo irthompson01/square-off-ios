@@ -1,4 +1,5 @@
 import Foundation
+import SquareOffCore
 
 public extension LiveSquareOffAPI {
     func accountSettings() async throws -> AccountSettings {
@@ -84,5 +85,40 @@ public extension LiveSquareOffAPI {
 
     func cancelChallenge(id: Int) async throws {
         try await client.data("DELETE", "challenges/\(id)")
+    }
+}
+
+public extension LiveSquareOffAPI {
+    func turnBasedGames(status: String, limit: Int, offset: Int) async throws -> [TurnBasedGameSummary] {
+        let page: TurnBasedGamesPage = try await client.send("GET", "correspondence", query: [
+            URLQueryItem(name: "status", value: status),
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "offset", value: String(offset)),
+        ])
+        return page.games
+    }
+
+    func turnBasedGame(id: Int, sincePly: Int?) async throws -> TurnBasedGame? {
+        let query = sincePly.map { [URLQueryItem(name: "since_ply", value: String($0))] } ?? []
+        let data = try await client.data("GET", "correspondence/\(id)", query: query)
+        // 204: nothing has changed since that ply.
+        guard !data.isEmpty else { return nil }
+        return try JSONDecoder().decode(TurnBasedGame.self, from: data)
+    }
+
+    func playTurnBasedMove(gameID: Int, cell: Cell, ply: Int) async throws -> TurnBasedGame {
+        try await client.send("POST", "correspondence/\(gameID)/moves", body: TurnBasedMoveRequest(row: cell.row, col: cell.col, ply: ply))
+    }
+
+    func resignTurnBasedGame(id: Int) async throws -> TurnBasedGame {
+        try await client.send("POST", "correspondence/\(id)/resign")
+    }
+
+    func registerDevice(_ registration: DeviceRegistration) async throws {
+        try await client.data("PUT", "devices", body: registration)
+    }
+
+    func unregisterDevice(token: String) async throws {
+        try await client.data("DELETE", "devices/\(token)")
     }
 }

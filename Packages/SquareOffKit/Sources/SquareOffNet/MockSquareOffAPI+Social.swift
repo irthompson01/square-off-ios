@@ -178,6 +178,7 @@ public extension MockSquareOffAPI {
         mine.challengesIn.removeAll { $0.from.userID == userID }
         mine.challengesOut.removeAll { $0.to.userID == userID }
         social[user.id] = mine
+        abortTurnGames(between: user.id, and: userID)
         if var theirs = social[userID] {
             theirs.friends.removeAll { $0.card.userID == user.id }
             theirs.incoming.removeAll { $0.from.userID == user.id }
@@ -244,20 +245,28 @@ public extension MockSquareOffAPI {
 
     func inbox() async throws -> Inbox {
         try await pause()
-        let mine = state(of: try currentUser().id)
+        let user = try currentUser()
+        settleCast(for: user.id)
+        let mine = state(of: user.id)
+        let games = activeTurnGames(of: user.id).map { game in
+            Inbox.GameEntry(gameID: game.id, opponent: game.opponent(of: user.id).card, boardSize: game.boardSize, ply: game.turns.count,
+                            yourMove: game.toMove?.card.userID == user.id, deadlineAt: Self.utcTimestamp(game.deadline))
+        }
         let challenges = mine.challengesIn.map {
             Inbox.ChallengeEntry(id: $0.id, from: $0.from, mode: $0.mode, boardSize: $0.boardSize, secondsPerMove: $0.secondsPerMove,
                                  roomCode: $0.roomCode, expiresAt: $0.expiresAt)
         }
         return Inbox(serverTime: Self.utcTimestamp(Date()), pollAfterS: 25,
-                     counts: .init(friendRequests: mine.incoming.count, challenges: challenges.count, yourMove: 0),
-                     friendRequests: mine.incoming.reversed(), challenges: challenges, games: [],
+                     counts: .init(friendRequests: mine.incoming.count, challenges: challenges.count, yourMove: games.filter(\.yourMove).count),
+                     friendRequests: mine.incoming.reversed(), challenges: challenges, games: games,
                      friendsOnline: mine.friends.filter(\.online).map(\.card.userID))
     }
 
     func challenges() async throws -> ChallengesList {
         try await pause()
-        let mine = state(of: try currentUser().id)
+        let user = try currentUser()
+        settleCast(for: user.id)
+        let mine = state(of: user.id)
         return ChallengesList(incoming: mine.challengesIn.reversed(), outgoing: mine.challengesOut.reversed())
     }
 
@@ -265,14 +274,35 @@ public extension MockSquareOffAPI {
         try await pause()
         let user = try currentUser()
         var mine = state(of: user.id)
+        var challenge = challenge
+        // A rematch copies the opponent, the board and the pace; whoever moved second moves first.
+        if let rematchOf = challenge.rematchOfGameID {
+            guard challenge.mode == .correspondence, let old = turnGames[rematchOf], old.status != "active",
+                  old.seats.contains(where: { $0.card.userID == user.id }) else {
+                throw APIError.http(status: 422, body: #"{"detail":"invalid_challenge"}"#)
+            }
+            challenge.toUserID = old.opponent(of: user.id).card.userID
+            challenge.boardSize = old.boardSize
+            challenge.secondsPerMove = old.secondsPerMove
+            challenge.firstMover = old.seats[0].card.userID == user.id ? "challengee" : "challenger"
+        }
         guard let targetID = challenge.toUserID, targetID != user.id, let target = card(id: targetID) else {
             throw APIError.http(status: 422, body: #"{"detail":"invalid_challenge"}"#)
         }
         guard mine.friends.contains(where: { $0.card.userID == targetID }) else {
             throw APIError.http(status: 403, body: #"{"detail":"not_friends"}"#)
         }
-        guard challenge.mode == .live, let room = challenge.roomCode else {
-            throw APIError.http(status: 422, body: #"{"detail":"invalid_challenge"}"#)
+        let isLive = challenge.mode == .live
+        let boardSize = challenge.boardSize ?? TurnBasedOptions.defaultBoardSize
+        let pace = challenge.secondsPerMove ?? TurnBasedOptions.defaultPace
+        if isLive {
+            guard challenge.roomCode != nil else { throw APIError.http(status: 422, body: #"{"detail":"invalid_challenge"}"#) }
+        } else {
+            guard TurnBasedOptions.boardSizes.contains(boardSize), TurnBasedOptions.paces.contains(pace),
+                  ["random", "challenger", "challengee"].contains(challenge.firstMover ?? "random") else {
+                throw APIError.http(status: 422, body: #"{"detail":"invalid_challenge"}"#)
+            }
+            guard activeTurnGames(of: user.id).count < 20 else { throw APIError.http(status: 409, body: #"{"detail":"game_limit_reached"}"#) }
         }
         guard !mine.challengesOut.contains(where: { $0.to.userID == targetID && $0.mode == challenge.mode.rawValue }) else {
             throw APIError.http(status: 409, body: #"{"detail":"challenge_pending"}"#)
@@ -281,9 +311,11 @@ public extension MockSquareOffAPI {
         let id = nextSocialID
         nextSocialID += 1
         let now = Date()
-        let created = Challenge(id: id, from: user.card, to: target, mode: ChallengeMode.live.rawValue, boardSize: challenge.boardSize ?? 6,
-                                secondsPerMove: 0, roomCode: room, firstMover: "challenger", status: "pending",
-                                createdAt: Self.utcTimestamp(now), expiresAt: Self.utcTimestamp(now.addingTimeInterval(300)))
+        let created = Challenge(id: id, from: user.card, to: target, mode: challenge.mode.rawValue, boardSize: boardSize,
+                                secondsPerMove: isLive ? 0 : pace, roomCode: isLive ? challenge.roomCode : nil,
+                                firstMover: isLive ? "challenger" : (challenge.firstMover ?? "random"), status: "pending",
+                                rematchOfGameID: challenge.rematchOfGameID, createdAt: Self.utcTimestamp(now),
+                                expiresAt: Self.utcTimestamp(now.addingTimeInterval(isLive ? 300 : 7 * 86_400)))
         mine.challengesOut.append(created)
         social[user.id] = mine
         if isAccount(targetID) {
@@ -301,6 +333,9 @@ public extension MockSquareOffAPI {
         }
         social[user.id]?.challengesIn.removeAll { $0.id == id }
         social[challenge.from.userID]?.challengesOut.removeAll { $0.id == id }
+        if !challenge.isLive {
+            return ChallengeAccepted(mode: challenge.mode, gameID: startTurnGame(from: challenge).id)
+        }
         guard let room = challenge.roomCode else { throw APIError.http(status: 409, body: #"{"detail":"challenge_expired"}"#) }
         return ChallengeAccepted(mode: challenge.mode, roomCode: room)
     }
@@ -357,6 +392,9 @@ public extension MockSquareOffAPI {
             ]
             fresh.incoming = [IncomingFriendRequest(id: nextSocialID, createdAt: Self.utcTimestamp(now.addingTimeInterval(-3_600)), from: cast[2])]
             nextSocialID += 1
+            social[userID] = fresh
+            seedTurnGames(for: userID)
+            return fresh
         }
         social[userID] = fresh
         return fresh
@@ -373,13 +411,13 @@ public extension MockSquareOffAPI {
         }
     }
 
-    private func isAccount(_ userID: String) -> Bool { users.contains { $0.id == userID } }
+    internal func isAccount(_ userID: String) -> Bool { users.contains { $0.id == userID } }
 
-    private func card(id: String) -> PlayerSummary? {
+    internal func card(id: String) -> PlayerSummary? {
         users.first { $0.id == id }?.card ?? Self.socialDirectory.first { $0.userID == id }
     }
 
-    private func card(username: String) -> PlayerSummary? {
+    internal func card(username: String) -> PlayerSummary? {
         let wanted = username.lowercased()
         return users.first { $0.username.lowercased() == wanted }?.card
             ?? Self.socialDirectory.first { $0.username.lowercased() == wanted }
