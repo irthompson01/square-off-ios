@@ -129,6 +129,8 @@ final class AccountStore {
     private var backend: Backend
     /// Told once per token when the server ends the session (revoked, disabled, expired).
     var onSessionEnded: ((SessionEndReason) -> Void)?
+    /// Runs at the start of `signOut()`, before the session is given up.
+    var beforeSignOut: (() async -> Void)?
 
     init(backend: Backend) {
         self.backend = backend
@@ -342,6 +344,8 @@ final class AccountStore {
     /// Logs the account out; the device keeps playing on its guest session (reused when its
     /// token is still fresh, minted again otherwise).
     func signOut() async {
+        // While the token still works: this device stops getting the account's notifications.
+        await beforeSignOut?()
         try? await backend.api.logout()
         backend.tokenStore.clear()
         defaults.removeObject(forKey: Self.signedInWithAppleKey)

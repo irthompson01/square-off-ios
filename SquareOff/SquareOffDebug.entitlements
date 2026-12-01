@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>aps-environment</key>
+	<string>development</string>
 	<!-- Debug entitlements (project.yml: configs.Debug.CODE_SIGN_ENTITLEMENTS). Same list as
 	     SquareOff.entitlements; `?mode=developer` lets a device with Settings › Developer ›
 	     Associated Domains Development on fetch the AASA straight from the site instead of

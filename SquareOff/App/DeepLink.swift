@@ -22,6 +22,8 @@ nonisolated enum DeepLink: Equatable {
     case puzzleTrack(id: String)
     /// `/puzzles/<puzzle id>`.
     case puzzle(id: String)
+    /// `/game/<id>`: a turn-based game.
+    case game(id: Int)
     /// `/friends`: the Friends tab.
     case friends
     /// `/friends/add/<code>`: an add-me link. Nothing is sent until the player confirms.
@@ -46,6 +48,7 @@ nonisolated enum DeepLink: Equatable {
                 return parts.first.map { .verifyEmail(token: $0) }
             case "puzzles": return puzzleLink(parts, query: query)
             case "friends": return friendsLink(parts)
+            case "game": return gameLink(parts)
             default: return nil
             }
         }
@@ -63,7 +66,14 @@ nonisolated enum DeepLink: Equatable {
         }
         if parts.first == "puzzles" { return puzzleLink(Array(parts.dropFirst()), query: query) }
         if parts.first == "friends" { return friendsLink(Array(parts.dropFirst())) }
+        if parts.first == "game" { return gameLink(Array(parts.dropFirst())) }
         return nil
+    }
+
+    /// The part of a game link after `game`: one positive number.
+    private static func gameLink(_ parts: [String]) -> DeepLink? {
+        guard parts.count == 1, parts[0].allSatisfy(\.isNumber), let id = Int(parts[0]), id > 0 else { return nil }
+        return .game(id: id)
     }
 
     /// The part of a friends link after `friends`: nothing, or `add/<code>`. Codes are 4 to 16

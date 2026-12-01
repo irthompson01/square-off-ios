@@ -368,6 +368,8 @@ struct ProfileView: View {
             if app.account.isSignedIn {
                 Theme.separator.frame(height: 1)
                 PresenceSettings()
+                Theme.separator.frame(height: 1)
+                PushSettings()
             }
         }
         .padding(20)
@@ -507,5 +509,45 @@ private struct PresenceSettings: View {
         )
         .disabled(social.settings == nil)
         .task(id: app.account.profile?.id) { await social.loadSettings() }
+    }
+}
+
+/// Preferences › which notifications this account gets on its devices.
+private struct PushSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let social = app.social
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel("Notifications")
+            toggle("Friend requests", \.pushFriendRequests) { AccountSettingsUpdate(pushFriendRequests: $0) }
+            toggle("Challenges and invitations", \.pushChallenges) { AccountSettingsUpdate(pushChallenges: $0) }
+            toggle("Your move and game over", \.pushYourMove) { AccountSettingsUpdate(pushYourMove: $0) }
+            toggle("Running out of time", \.pushReminders) { AccountSettingsUpdate(pushReminders: $0) }
+            if app.push.isDenied {
+                Text("Notifications are turned off for Square Off. Allow them in Settings to get these.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .disabled(social.settings == nil)
+        .task(id: app.account.profile?.id) { await social.loadSettings() }
+    }
+
+    private func toggle(_ title: String, _ value: KeyPath<AccountSettings, Bool>, _ update: @escaping (Bool) -> AccountSettingsUpdate) -> some View {
+        SettingsToggle(title: title, isOn: Binding(
+            get: { app.social.settings?[keyPath: value] ?? true },
+            set: { isOn in
+                Task {
+                    do {
+                        try await app.social.update(update(isOn))
+                        if isOn { await app.push.requestIfNeeded() }
+                    } catch {
+                        app.toasts.danger(SocialCenter.message(for: error, fallback: "Could not save the setting."))
+                    }
+                }
+            }
+        ))
     }
 }

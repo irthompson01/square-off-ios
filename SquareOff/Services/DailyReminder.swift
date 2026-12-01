@@ -149,19 +149,30 @@ nonisolated struct SystemReminderScheduler: ReminderScheduling {
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     /// What a tapped notification asks for: its `userInfo`, on the main actor.
     var onOpen: (([String: String]) -> Void)?
+    /// A notification arrived while the app was in front. Returns whether to show its banner
+    /// (not for the game that is already on screen).
+    var onForeground: (([String: String]) -> Bool)?
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo.reduce(into: [String: String]()) { result, pair in
-            if let key = pair.key as? String { result[key] = "\(pair.value)" }
-        }
+        let info = Self.strings(response.notification.request.content.userInfo)
         await MainActor.run { onOpen?(info) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        let info = Self.strings(notification.request.content.userInfo)
+        let show = await MainActor.run { onForeground?(info) ?? true }
+        return show ? [.banner, .sound, .list] : []
+    }
+
+    /// The payload's top-level values as strings (ids arrive as numbers).
+    nonisolated static func strings(_ userInfo: [AnyHashable: Any]) -> [String: String] {
+        userInfo.reduce(into: [String: String]()) { result, pair in
+            guard let key = pair.key as? String, !(pair.value is [AnyHashable: Any]) else { return }
+            result[key] = "\(pair.value)"
+        }
     }
 }

@@ -14,6 +14,7 @@ struct FriendsView: View {
     @State private var removing: Friend?
     @State private var blocking: PlayerSummary?
     @State private var reporting: PlayerSummary?
+    @State private var challenging: PlayerSummary?
     @FocusState private var isUsernameFocused: Bool
 
     private var social: SocialCenter { app.social }
@@ -21,7 +22,7 @@ struct FriendsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageHeading(title: "Friends", description: "Add the people you play with, see who is online and invite them to a game.")
+                PageHeading(title: "Friends", description: "Add the people you play with, see who is online and play them one move at a time.")
                 if app.account.isSignedIn {
                     signedIn
                 } else {
@@ -67,6 +68,13 @@ struct FriendsView: View {
         } message: { card in
             Text("\(card.username) is removed from your friends and can no longer send you requests or challenges. Games in progress between you end. They are not told.")
         }
+        .sheet(item: $challenging) { card in
+            ChallengeSheet(opponent: card)
+                .environment(app)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.overlay)
+        }
         .sheet(item: $reporting) { card in
             ReportPlayerSheet(card: card)
                 .environment(app)
@@ -102,6 +110,7 @@ struct FriendsView: View {
                 }
             }
         }
+        TurnBasedGamesSections()
         if !social.friends.incoming.isEmpty || !social.friends.outgoing.isEmpty {
             section("Requests") {
                 ForEach(social.friends.incoming) { request in
@@ -137,6 +146,8 @@ struct FriendsView: View {
             } else {
                 ForEach(social.friendsOnlineFirst) { friend in
                     row(friend.card, online: social.isOnline(friend.id), showsPresence: true) {
+                        Button("Challenge") { challenging = friend.card }
+                            .buttonStyle(SecondaryButtonStyle(small: true, fullWidth: false))
                         Menu {
                             Button("Remove friend", systemImage: "person.badge.minus") { removing = friend }
                             Button("Block", systemImage: "hand.raised") { blocking = friend.card }

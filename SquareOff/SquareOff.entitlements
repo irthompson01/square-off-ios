@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>aps-environment</key>
+	<string>production</string>
 	<!-- Release entitlements (hand-maintained; project.yml points CODE_SIGN_ENTITLEMENTS here).
 	     Keep SquareOffDebug.entitlements in step: same list, with `?mode=developer` on the
 	     applinks entries. Both hosts matter: the site answers on square-off.com and

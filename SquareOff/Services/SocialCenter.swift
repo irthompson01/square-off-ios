@@ -15,6 +15,14 @@ final class SocialCenter {
     /// False until the friends list has loaded once for this account.
     private(set) var hasLoaded = false
     private(set) var loadError: String?
+    /// Turn-based games in progress (the player's moves first) and the most recent finished ones.
+    private(set) var activeGames: [TurnBasedGameSummary] = []
+    private(set) var finishedGames: [TurnBasedGameSummary] = []
+    /// Pending challenges, both ways.
+    private(set) var challenges = ChallengesList()
+    private(set) var hasLoadedGames = false
+    /// Called when the inbox changes (the app sets the icon badge from it).
+    var onInboxChange: ((Inbox) -> Void)?
     /// Friends invited to the room this player is hosting, so the button can say "Invited".
     private(set) var invitedToRoom: Set<String> = []
     /// Live invitations the player waved away; they are declined on the server too.
@@ -35,8 +43,15 @@ final class SocialCenter {
 
     // MARK: Derived
 
-    /// What the Friends tab shows on its badge: requests and invitations to answer.
-    var badge: Int { inbox.counts.friendRequests + inbox.counts.challenges }
+    /// What the Friends tab shows on its badge: requests and challenges to answer, and games
+    /// waiting for a move.
+    var badge: Int { inbox.counts.friendRequests + inbox.counts.challenges + inbox.counts.yourMove }
+
+    var gamesToMove: [TurnBasedGameSummary] { activeGames.filter(\.yourMove) }
+    var gamesWaiting: [TurnBasedGameSummary] { activeGames.filter { !$0.yourMove } }
+    /// Turn-based challenges; live invitations have their own row and prompt.
+    var incomingChallenges: [Challenge] { challenges.incoming.filter { !$0.isLive } }
+    var outgoingChallenges: [Challenge] { challenges.outgoing.filter { !$0.isLive } }
 
     func isOnline(_ userID: String) -> Bool { inbox.friendsOnline.contains(userID) }
 
@@ -80,6 +95,11 @@ final class SocialCenter {
         loadError = nil
         invitedToRoom = []
         dismissedInvites = []
+        activeGames = []
+        finishedGames = []
+        challenges = ChallengesList()
+        hasLoadedGames = false
+        onInboxChange?(inbox)
         restartPolling()
     }
 
@@ -101,9 +121,12 @@ final class SocialCenter {
         guard isSignedIn() else { return }
         guard let fresh = try? await api().inbox() else { return }
         let requestsChanged = fresh.friendRequests.map(\.id) != inbox.friendRequests.map(\.id)
+        let gamesChanged = fresh.games != inbox.games || fresh.challenges.map(\.id) != inbox.challenges.map(\.id)
         inbox = fresh
+        onInboxChange?(fresh)
         // A new or vanished request means the lists moved too.
         if requestsChanged, hasLoaded { await loadFriends() }
+        if gamesChanged, hasLoadedGames { await loadGames() }
     }
 
     // MARK: Friends
@@ -125,6 +148,7 @@ final class SocialCenter {
         guard isSignedIn() else { return }
         await loadFriends()
         await refreshInbox()
+        await loadGames()
         if code == nil { code = try? await api().friendCode() }
         if blocks.isEmpty, let fetched = try? await api().blockedPlayers() { blocks = fetched }
     }
@@ -200,7 +224,11 @@ final class SocialCenter {
     }
 
     func setShowOnline(_ value: Bool) async throws {
-        settings = try await api().updateAccountSettings(AccountSettingsUpdate(showOnline: value))
+        try await update(AccountSettingsUpdate(showOnline: value))
+    }
+
+    func update(_ change: AccountSettingsUpdate) async throws {
+        settings = try await api().updateAccountSettings(change)
     }
 
     // MARK: Live invitations
@@ -232,6 +260,59 @@ final class SocialCenter {
         await refreshInbox()
     }
 
+    // MARK: Turn-based games
+
+    func loadGames() async {
+        guard isSignedIn() else { return }
+        if let active = try? await api().turnBasedGames(status: TurnBasedStatus.active.rawValue, limit: 50, offset: 0) {
+            activeGames = active
+            hasLoadedGames = true
+        }
+        if let finished = try? await api().turnBasedGames(status: TurnBasedStatus.finished.rawValue, limit: 10, offset: 0) {
+            finishedGames = finished
+        }
+        if let pending = try? await api().challenges() { challenges = pending }
+    }
+
+    /// Challenges a friend to a turn-based game.
+    func challenge(_ friend: PlayerSummary, boardSize: Int, secondsPerMove: Int, firstMover: String) async throws {
+        _ = try await api().createChallenge(NewChallenge(toUserID: friend.userID, mode: .correspondence, boardSize: boardSize,
+                                                         secondsPerMove: secondsPerMove, firstMover: firstMover))
+        await loadGames()
+    }
+
+    /// Offers the same opponent another game with the same settings; the other player starts.
+    func rematch(ofGame gameID: Int) async throws {
+        _ = try await api().createChallenge(NewChallenge(mode: .correspondence, rematchOfGameID: gameID))
+        await loadGames()
+    }
+
+    /// Accepts a turn-based challenge and returns the game that started.
+    func accept(_ challenge: Challenge) async throws -> Int {
+        let accepted = try await api().acceptChallenge(id: challenge.id)
+        await loadGames()
+        await refreshInbox()
+        guard let game = accepted.gameID else { throw APIError.http(status: 409, body: #"{"detail":"challenge_expired"}"#) }
+        return game
+    }
+
+    func decline(_ challenge: Challenge) async throws {
+        try await api().declineChallenge(id: challenge.id)
+        await loadGames()
+        await refreshInbox()
+    }
+
+    func cancel(_ challenge: Challenge) async throws {
+        try await api().cancelChallenge(id: challenge.id)
+        await loadGames()
+    }
+
+    /// A game changed under the player's own hand (a move, a resignation): lists and badge follow.
+    func gameChanged() async {
+        await refreshInbox()
+        if hasLoadedGames { await loadGames() }
+    }
+
     // MARK: Words
 
     /// The line for a refusal, in the web client's words.
@@ -260,6 +341,13 @@ final class SocialCenter {
         case "challenge_expired", "challenge_not_found": return "That challenge is no longer open."
         case "invalid_challenge": return "Those game settings are not available."
         case "game_limit_reached": return "One of you already has 20 turn-based games going."
+        case "not_your_turn": return "It is not your move."
+        case "stale_ply": return "The game moved on. Showing the latest position."
+        case "tile_occupied": return "That tile is taken."
+        case "game_over": return "This game is over."
+        case "invalid_move": return "That is not a tile on the board."
+        case "not_a_player": return "You are not a player in this game."
+        case "game_not_found": return "This game does not exist."
         case "username_taken": return "That username is taken. Try another one."
         case "username_change_too_soon": return "You changed your username recently. It can change once every 30 days."
         case "username_invalid": return "Usernames are 3 to 32 characters: letters, numbers, dots, dashes and underscores."

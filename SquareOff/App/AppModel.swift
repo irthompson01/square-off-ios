@@ -120,6 +120,15 @@ final class AppModel {
         api: { [unowned self] in self.backend.api },
         isSignedIn: { [unowned self] in self.account.isSignedIn }
     )
+    /// Push notifications for friends and turn-based games.
+    @ObservationIgnored private(set) lazy var push = PushCenter(
+        api: { [unowned self] in self.backend.api },
+        userID: { [unowned self] in self.account.profile?.id }
+    )
+    /// The turn-based game on screen (presented full screen), if any.
+    var presentedTurnGame: TurnBasedRoute?
+    /// A turn-based game asked for while something else covers the screen.
+    private var queuedTurnGame: TurnBasedRoute?
     /// An add-me link was opened: `RootView` presents `AddFriendSheet` for it.
     var pendingFriendCode: FriendCodeLink?
     /// The optional local notification for the daily puzzle.
@@ -179,6 +188,9 @@ final class AppModel {
             pendingFriendCode = FriendCodeLink(code: code)
         case .friends:
             selectedTab = .friends
+        case .game(let id):
+            selectedTab = .friends
+            openTurnBasedGame(id)
         case .authCallback, nil:
             break
         }
@@ -208,7 +220,56 @@ final class AppModel {
     }
 
     /// True while something covers the tabs (a game or a puzzle): prompts wait.
-    var isCovered: Bool { isGamePresented || presentedPuzzle != nil }
+    var isCovered: Bool { isGamePresented || presentedPuzzle != nil || presentedTurnGame != nil }
+
+    // MARK: Turn-based games
+
+    /// Presents a turn-based game full screen. Whatever covers the screen is put away first: a
+    /// local game stays on the Continue card, a puzzle is closed; an online room is not left.
+    func openTurnBasedGame(_ gameID: Int) {
+        let route = TurnBasedRoute(gameID: gameID)
+        if isGamePresented {
+            guard activeOnlineGame == nil else {
+                toasts.show("Finish your game first", description: "Leave the room to open a turn-based game.", style: .warning)
+                return
+            }
+            activeGame?.stop()
+            queuedTurnGame = route
+            isGamePresented = false
+            return
+        }
+        if presentedPuzzle != nil {
+            queuedTurnGame = route
+            presentedPuzzle = nil
+            return
+        }
+        if let current = presentedTurnGame, current != route {
+            queuedTurnGame = route
+            presentedTurnGame = nil
+            return
+        }
+        presentedTurnGame = route
+    }
+
+    func closeTurnBasedGame() {
+        presentedTurnGame = nil
+    }
+
+    /// A puzzle or turn-based cover has gone: show what was waiting behind it.
+    func coverDismissed() {
+        guard let queued = queuedTurnGame, !isCovered else { return }
+        queuedTurnGame = nil
+        presentedTurnGame = queued
+    }
+
+    /// A push arrived with the app in front. The lists refresh; the banner is skipped for the
+    /// game that is already on screen.
+    func notificationArrived(_ info: [String: String]) -> Bool {
+        guard info["type"] != nil else { return true }
+        Task { await social.refreshInbox() }
+        if case .game(let id) = PushRoute(info), presentedTurnGame?.gameID == id { return false }
+        return true
+    }
 
     // MARK: Puzzles
 
@@ -238,11 +299,21 @@ final class AppModel {
         learnPath = route.map { [$0] } ?? []
     }
 
-    /// A tapped notification: the daily reminder opens today's puzzle.
+    /// A tapped notification: the daily reminder opens today's puzzle, a friend request or a
+    /// challenge opens Friends, and anything about a game opens that game.
     func openNotification(_ info: [String: String]) {
-        if info[DailyReminder.routeKey] == DailyReminder.dailyRoute {
+        switch PushRoute(info) {
+        case .daily:
             showLearn(nil)
             openPuzzle(.daily(date: nil))
+        case .friends:
+            selectedTab = .friends
+            Task { await social.loadFriendsTab() }
+        case .game(let id):
+            selectedTab = .friends
+            openTurnBasedGame(id)
+        case nil:
+            break
         }
     }
 
@@ -303,6 +374,8 @@ final class AppModel {
         if let queued = queuedPuzzle {
             queuedPuzzle = nil
             presentedPuzzle = queued
+        } else {
+            coverDismissed()
         }
     }
 

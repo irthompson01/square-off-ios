@@ -5,8 +5,10 @@ import SwiftUI
 @main
 struct SquareOffApp: App {
     @State private var app: AppModel
-    /// Notification taps (the daily reminder). Kept for the life of the app.
+    /// Notification taps (the daily reminder and pushes). Kept for the life of the app.
     @State private var notifications: NotificationRouter
+    /// UIKit hands the push token to an app delegate; SwiftUI has no other hook for it.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         #if DEBUG
@@ -37,7 +39,13 @@ struct SquareOffApp: App {
         // that started the app is lost.
         let router = NotificationRouter()
         router.onOpen = { [model] info in model.openNotification(info) }
+        router.onForeground = { [model] info in model.notificationArrived(info) }
         router.install()
+        AppDelegate.onDeviceToken = { [model] token in Task { await model.push.didRegister(deviceToken: token) } }
+        model.social.onInboxChange = { [model] inbox in
+            model.push.setBadge(inbox.counts.friendRequests + inbox.counts.challenges + inbox.counts.yourMove)
+        }
+        model.accounts.beforeSignOut = { [model] in await model.push.willSignOut() }
         _notifications = State(initialValue: router)
     }
 
@@ -68,7 +76,8 @@ struct SquareOffApp: App {
     /// `-demoGame cpu|server|local4|busy|scoring|over`,
     /// `-demoScreen rules|setup|stats|profile|color|signin|register|checkEmail|verify|resend|forgot|feedback`
     /// (`-rulesSection <id>` with rules), `-demoScreen learn|lessons|puzzle|daily` (`-demoTrack <id>`,
-    /// `-demoPuzzle <id>`), `-demoScreen friends|addFriend` (`-demoFriendCode <code>`), `-demoInvite YES`
+    /// `-demoPuzzle <id>`), `-demoScreen friends|addFriend|turnGame` (`-demoFriendCode <code>`,
+    /// `-demoTurnGame <id>`), `-demoInvite YES`
     /// (a friend's live invitation, mock backend), `-demoLogin <username> -demoPassword <password>`,
     /// `-demoResetToken <token>`, `-demoVerifyToken <token>`,
     /// `-demoOnline host|guest|spectator|quickmatch` and `-backend production|local|mock`.
@@ -109,6 +118,10 @@ struct SquareOffApp: App {
         case "lessons": app.showLearn(.track(UserDefaults.standard.string(forKey: "demoTrack") ?? "basics"))
         case "learn": app.showLearn(nil)
         case "friends": app.selectedTab = .friends
+        case "turnGame":
+            // `-demoTurnGame <id>` picks the game; on the mock, 4002 is the demo account's game to move in.
+            app.selectedTab = .friends
+            app.openTurnBasedGame(UserDefaults.standard.object(forKey: "demoTurnGame") as? Int ?? Int(UserDefaults.standard.string(forKey: "demoTurnGame") ?? "") ?? 4002)
         case "addFriend":
             app.selectedTab = .friends
             app.pendingFriendCode = FriendCodeLink(code: UserDefaults.standard.string(forKey: "demoFriendCode") ?? MockSquareOffAPI.demoFriendCode)
@@ -284,6 +297,7 @@ struct RootView: View {
         .onChange(of: app.account.profile?.id) { old, new in
             app.puzzles.accountChanged(from: old, to: new)
             app.social.accountChanged()
+            if new != nil { Task { await app.push.refresh() } }
         }
         .overlay(alignment: .top) {
             if let invite = app.social.liveInvite, !app.isCovered {
@@ -308,7 +322,12 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // The inbox poll is also the presence heartbeat: it runs only while the app is in front.
-            if phase == .active { app.social.activate() } else { app.social.deactivate() }
+            if phase == .active {
+                app.social.activate()
+                Task { await app.push.refresh() }
+            } else {
+                app.social.deactivate()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -365,8 +384,13 @@ struct RootView: View {
             .environment(app)
             .overlay(alignment: .bottom) { ToastOverlay(center: app.toasts) }
         }
-        .fullScreenCover(item: $app.presentedPuzzle) { route in
+        .fullScreenCover(item: $app.presentedPuzzle, onDismiss: app.coverDismissed) { route in
             PuzzleScreen(route: route)
+                .environment(app)
+                .overlay(alignment: .bottom) { ToastOverlay(center: app.toasts) }
+        }
+        .fullScreenCover(item: $app.presentedTurnGame, onDismiss: app.coverDismissed) { route in
+            TurnBasedGameScreen(route: route, app: app)
                 .environment(app)
                 .overlay(alignment: .bottom) { ToastOverlay(center: app.toasts) }
         }
