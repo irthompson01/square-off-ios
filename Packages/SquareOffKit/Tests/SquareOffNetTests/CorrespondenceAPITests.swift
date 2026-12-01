@@ -304,3 +304,90 @@ struct MockCorrespondenceTests {
         #expect(await api.registeredDevices().isEmpty)
     }
 }
+
+/// Opt-in: a whole turn-based game on the local server through the real client, between the two
+/// local test accounts. `SQUAREOFF_LIVE_API=1 SQUAREOFF_TEST_PASSWORD=<it> swift test --filter LiveTurnBased`.
+@Suite("Live turn-based game (local server)", .enabled(if: ProcessInfo.processInfo.environment["SQUAREOFF_LIVE_API"] == "1"
+                                                       && ProcessInfo.processInfo.environment["SQUAREOFF_TEST_PASSWORD"] != nil))
+struct LiveTurnBasedTests {
+    private func signIn(_ username: String) async throws -> (api: LiveSquareOffAPI, id: String) {
+        let box = LiveTokenBox()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let api = LiveSquareOffAPI(environment: .local, session: URLSession(configuration: configuration), tokenProvider: box)
+        let password = try #require(ProcessInfo.processInfo.environment["SQUAREOFF_TEST_PASSWORD"])
+        box.token = try #require(try await api.login(LoginRequest(emailOrUsername: username, password: password)).accessToken)
+        return (api, try await api.profile().id)
+    }
+
+    @Test func challengeMovesConflictsAndTheEnd() async throws {
+        let (blue, blueID) = try await signIn("friend_blue")
+        let (red, redID) = try await signIn("friend_red")
+        // Friends, with nothing in the way between the two.
+        if try await blue.friends().friends.contains(where: { $0.card.userID == redID }) == false {
+            _ = try await blue.sendFriendRequest(.username("friend_red"))
+            if let request = try await red.friends().incoming.first(where: { $0.from.userID == blueID }) {
+                try await red.acceptFriendRequest(id: request.id)
+            }
+        }
+        for challenge in try await blue.challenges().outgoing where challenge.to.userID == redID {
+            try? await blue.cancelChallenge(id: challenge.id)
+        }
+        for game in try await blue.turnBasedGames(status: "active", limit: 100, offset: 0) where game.opponent.userID == redID {
+            _ = try? await blue.resignTurnBasedGame(id: game.gameID)
+        }
+
+        let challenge = try await blue.createChallenge(NewChallenge(toUserID: redID, mode: .correspondence, boardSize: 6,
+                                                                    secondsPerMove: 86_400, firstMover: "challenger"))
+        let waiting = try await red.inbox()
+        #expect(waiting.challenges.contains { $0.id == challenge.id })
+        let accepted = try await red.acceptChallenge(id: challenge.id)
+        let id = try #require(accepted.gameID)
+
+        let start = try await blue.turnBasedGame(id: id, sincePly: nil)
+        var mine = try #require(start)
+        #expect(mine.isYourMove && mine.ply == 0)
+        let unchanged = try await blue.turnBasedGame(id: id, sincePly: 0)
+        #expect(unchanged == nil, "204 when nothing changed")
+        let inbox = try await blue.inbox()
+        #expect(inbox.games.contains { $0.gameID == id && $0.yourMove })
+
+        mine = try await blue.playTurnBasedMove(gameID: id, cell: Cell(row: 0, col: 0), ply: 0)
+        #expect(mine.ply == 1 && !mine.isYourMove && mine.move != nil)
+        // The answer got lost: the same move again changes nothing.
+        let again = try await blue.playTurnBasedMove(gameID: id, cell: Cell(row: 0, col: 0), ply: 0)
+        #expect(again.ply == 1 && again.move == nil)
+        do {
+            _ = try await blue.playTurnBasedMove(gameID: id, cell: Cell(row: 2, col: 2), ply: 0)
+            Issue.record("a move on an old position was accepted")
+        } catch let error as APIError {
+            #expect(error.status == 409 && error.detail == "stale_ply")
+        }
+
+        // Red sees the move by polling with the ply it had.
+        let polled = try await red.turnBasedGame(id: id, sincePly: 0)
+        var theirs = try #require(polled)
+        #expect(theirs.isYourMove && theirs.turns.count == 1)
+        // Blue builds a square while red plays elsewhere; a replay gives the same scores.
+        for (index, cell) in [(5, 5), (0, 1), (5, 3), (1, 0), (3, 5), (1, 1)].enumerated() {
+            let mover = index % 2 == 0 ? red : blue
+            theirs = try await mover.playTurnBasedMove(gameID: id, cell: Cell(row: cell.0, col: cell.1), ply: index + 1)
+        }
+        #expect(theirs.move?.scoreIncrease == 4)
+        let latest = try await red.turnBasedGame(id: id, sincePly: nil)
+        let position = try #require(latest).replay()
+        #expect(position.players.map(\.score) == [4, 0])
+
+        let resigned = try await red.resignTurnBasedGame(id: id)
+        #expect(resigned.state == .resigned)
+        #expect(resigned.result?.winnerParticipantID == resigned.opponent?.participantID)
+        let finished = try await blue.turnBasedGames(status: "finished", limit: 5, offset: 0)
+        #expect(finished.first { $0.gameID == id }?.result?.youWon == true)
+
+        // The push token routes answer as documented.
+        let token = String(repeating: "cd", count: 32)
+        try await blue.registerDevice(DeviceRegistration(token: token, environment: .sandbox))
+        try await blue.unregisterDevice(token: token)
+    }
+}

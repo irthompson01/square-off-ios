@@ -114,5 +114,8 @@ release-check: archive
 	@echo "--- entitlements sanity"; ENT=$$(codesign -d --entitlements :- $(ARCHIVE_APP) 2>/dev/null); \
 	  if echo "$$ENT" | grep -q 'mode=developer'; then echo "FAIL: Debug entitlements (mode=developer) in a Release archive"; exit 1; fi; \
 	  WWW=$$(echo "$$ENT" | grep -o 'www.square-off.com' | wc -l | tr -d ' '); test "$$WWW" = 2 && echo "www.square-off.com applinks + webcredentials present" || { echo "FAIL: expected 2 www.square-off.com entries, got $$WWW"; exit 1; }
+	@echo "--- push"; codesign -d --entitlements :- $(ARCHIVE_APP) 2>/dev/null | grep -A1 'aps-environment' | grep -q 'production' \
+	  && echo "aps-environment: production" \
+	  || { echo "FAIL: aps-environment is not production (turn on Push Notifications for the App ID, then regenerate the profile)"; exit 1; }
 	@echo "--- icon alpha (expect: no)"; sips -g hasAlpha $(ICON) | tail -1
 	@echo "--- privacy manifest"; test -f $(ARCHIVE_APP)/PrivacyInfo.xcprivacy && echo "PrivacyInfo.xcprivacy present" || echo "MISSING PrivacyInfo.xcprivacy"
