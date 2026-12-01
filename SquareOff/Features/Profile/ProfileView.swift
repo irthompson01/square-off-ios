@@ -13,6 +13,8 @@ struct ProfileView: View {
     @State private var isEditing = false
     @State private var firstName = ""
     @State private var lastName = ""
+    @State private var username = ""
+    @State private var publicName = ""
     @State private var colorHex = Theme.playerColors[0]
     @State private var isSaving = false
     @State private var saveError: String?
@@ -155,6 +157,7 @@ struct ProfileView: View {
     private func rows(_ profile: ProfileResponse) -> some View {
         VStack(spacing: 0) {
             row("Username", profile.username)
+            if let name = profile.publicName, !name.isEmpty { row("Display name", name) }
             row("Email", profile.email)
             row("First name", profile.firstName.isEmpty ? "Not set" : profile.firstName, dim: profile.firstName.isEmpty)
             row("Last name", profile.lastName.isEmpty ? "Not set" : profile.lastName, dim: profile.lastName.isEmpty)
@@ -187,6 +190,26 @@ struct ProfileView: View {
 
     private func editor(_ profile: ProfileResponse) -> some View {
         VStack(alignment: .leading, spacing: 16) {
+            let lockedUntil = Self.changeDate(profile.usernameChangeAvailableAt)
+            LabeledField(label: "Username", help: lockedUntil.map { "You can change it again on \($0)." }
+                ?? "How friends find you. Letters, numbers, dots, dashes and underscores; it can change once every 30 days.") {
+                TextField("Username", text: $username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textContentType(.username)
+                    .foregroundStyle(lockedUntil == nil ? Theme.foreground : Theme.muted)
+                    .disabled(lockedUntil != nil)
+                    .onChange(of: username) { _, new in
+                        if new.count > 32 { username = String(new.prefix(32)) }
+                    }
+            }
+            LabeledField(label: "Display name (optional)", help: "Shown to friends under your username.") {
+                TextField("Display name", text: $publicName)
+                    .foregroundStyle(Theme.foreground)
+                    .onChange(of: publicName) { _, new in
+                        if new.count > 50 { publicName = String(new.prefix(50)) }
+                    }
+            }
             LabeledField(label: "First name") {
                 TextField("First name", text: $firstName).textContentType(.givenName).foregroundStyle(Theme.foreground)
             }
@@ -220,6 +243,8 @@ struct ProfileView: View {
         guard let profile = app.account.profile else { return }
         firstName = profile.firstName
         lastName = profile.lastName
+        username = profile.username
+        publicName = profile.publicName ?? ""
         colorHex = profile.color.isEmpty ? Theme.playerColors[0] : profile.color
         saveError = nil
         isEditing = true
@@ -231,7 +256,14 @@ struct ProfileView: View {
         Task {
             defer { isSaving = false }
             do {
-                try await app.accounts.updateProfile(firstName: firstName, lastName: lastName, colorHex: colorHex)
+                let profile = app.account.profile
+                let handle = username.trimmingCharacters(in: .whitespaces)
+                let shown = publicName.trimmingCharacters(in: .whitespaces)
+                // Only what changed: sending the handle again would be a change for the cooldown.
+                try await app.accounts.updateProfile(
+                    firstName: firstName, lastName: lastName, colorHex: colorHex,
+                    username: handle.isEmpty || handle == profile?.username ? nil : handle,
+                    publicName: shown == (profile?.publicName ?? "") ? nil : shown)
                 isEditing = false
                 app.toasts.success("Profile updated")
             } catch {
@@ -333,6 +365,10 @@ struct ProfileView: View {
             SettingsToggle(title: "Starfield", isOn: $starsEnabled)
             Theme.separator.frame(height: 1)
             DailyReminderSettings()
+            if app.account.isSignedIn {
+                Theme.separator.frame(height: 1)
+                PresenceSettings()
+            }
         }
         .padding(20)
         .card()
@@ -396,6 +432,15 @@ struct ProfileView: View {
         guard let date = formatter.date(from: String(createdAt.prefix(10))) else { return nil }
         return date.formatted(date: .numeric, time: .omitted)
     }
+
+    /// The day the username may change again, when that day is still ahead; else nil.
+    static func changeDate(_ availableAt: String?, now: Date = Date()) -> String? {
+        guard let availableAt else { return nil }
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = withFraction.date(from: availableAt) ?? ISO8601DateFormatter().date(from: availableAt), date > now else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
 }
 
 /// Preferences › the daily-puzzle reminder: a switch, and the time once it is on.
@@ -435,5 +480,32 @@ private struct DailyReminderSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// Preferences › whether friends see this player as online.
+private struct PresenceSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let social = app.social
+        SettingsToggle(
+            title: "Show when I'm online",
+            description: "Friends see a green dot while you have the app open.",
+            isOn: Binding(
+                get: { social.settings?.showOnline ?? true },
+                set: { value in
+                    Task {
+                        do {
+                            try await social.setShowOnline(value)
+                        } catch {
+                            app.toasts.danger(SocialCenter.message(for: error, fallback: "Could not save the setting."))
+                        }
+                    }
+                }
+            )
+        )
+        .disabled(social.settings == nil)
+        .task(id: app.account.profile?.id) { await social.loadSettings() }
     }
 }

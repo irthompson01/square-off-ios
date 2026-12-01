@@ -51,7 +51,13 @@ nonisolated struct SetupPlayer: Equatable, Identifiable, Codable, Sendable {
 }
 
 enum AppTab: Hashable {
-    case play, learn, profile
+    case play, learn, friends, profile
+}
+
+/// An add-me code on its way to `AddFriendSheet` (identifiable for `.sheet(item:)`).
+nonisolated struct FriendCodeLink: Identifiable, Equatable {
+    let code: String
+    var id: String { code }
 }
 
 @Observable
@@ -109,6 +115,13 @@ final class AppModel {
         hasSession: { [unowned self] in self.backend.tokens.accessToken() != nil },
         storageID: { [unowned self] in self.backend.configuration.id }
     )
+    /// Friends, presence, the inbox and live invitations. Follows the current backend.
+    @ObservationIgnored private(set) lazy var social = SocialCenter(
+        api: { [unowned self] in self.backend.api },
+        isSignedIn: { [unowned self] in self.account.isSignedIn }
+    )
+    /// An add-me link was opened: `RootView` presents `AddFriendSheet` for it.
+    var pendingFriendCode: FriendCodeLink?
     /// The optional local notification for the daily puzzle.
     let reminders = DailyReminder()
     /// The puzzle on screen (presented full screen), if any.
@@ -161,10 +174,41 @@ final class AppModel {
         case .puzzle(let id):
             showLearn(nil)
             openPuzzle(.lesson(id: id))
+        case .addFriend(let code):
+            selectedTab = .friends
+            pendingFriendCode = FriendCodeLink(code: code)
+        case .friends:
+            selectedTab = .friends
         case .authCallback, nil:
             break
         }
     }
+
+    // MARK: Friends
+
+    /// The link a player shares so others can send them a request. Built here from the code:
+    /// the URL the server returns follows the server's own settings.
+    func friendLink(for code: FriendCode?) -> URL? {
+        guard let code else { return nil }
+        return backend.configuration.inviteOrigin.appending(path: "friends/add/\(code.code)")
+    }
+
+    /// Accepts a friend's live invitation and joins their room through the usual join flow.
+    func join(_ invite: Inbox.ChallengeEntry) {
+        Task {
+            do {
+                let room = try await social.acceptInvite(invite)
+                pendingJoinCode = room
+                selectedTab = .play
+                pendingPlayRoute = .play
+            } catch {
+                toasts.danger(SocialCenter.message(for: error, fallback: "Could not join the room."))
+            }
+        }
+    }
+
+    /// True while something covers the tabs (a game or a puzzle): prompts wait.
+    var isCovered: Bool { isGamePresented || presentedPuzzle != nil }
 
     // MARK: Puzzles
 
@@ -309,6 +353,7 @@ final class AppModel {
         backend = Backend(configuration: configuration)
         accounts.attach(backend)
         puzzles.reload()
+        social.accountChanged()
         Task { await accounts.restore() }
     }
 }

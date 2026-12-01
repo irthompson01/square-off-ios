@@ -319,14 +319,25 @@ final class AccountStore {
         try await adopt(token: token, claimedGames: OAuthCallback.claimedGames(from: callback))
     }
 
-    func updateProfile(firstName: String?, lastName: String?, colorHex: String?) async throws {
+    /// `username` and `publicName` go out only when given: a handle change starts a 30-day
+    /// cooldown, so the caller passes it only when it really changed.
+    func updateProfile(firstName: String?, lastName: String?, colorHex: String?, username: String? = nil,
+                       publicName: String? = nil) async throws {
         do {
-            try await backend.api.updateProfile(ProfileUpdateRequest(firstName: firstName, lastName: lastName, color: colorHex))
+            try await backend.api.updateProfile(ProfileUpdateRequest(firstName: firstName, lastName: lastName, color: colorHex,
+                                                                     username: username, publicName: publicName))
             account = .signedIn(try await backend.api.profile())   // PATCH answers a different shape
+        } catch let error as APIError where Self.handleRefusals.contains(error.detail ?? "") {
+            throw AuthError.invalidInput(SocialCenter.message(for: error, fallback: "Check the form and try again."))
         } catch {
             throw AuthError.wrap(error)
         }
     }
+
+    /// Refusals of a handle or display-name change, shown in the web client's words.
+    private static let handleRefusals: Set<String> = [
+        "username_taken", "username_change_too_soon", "username_invalid", "username_blocked", "display_name_invalid",
+    ]
 
     /// Logs the account out; the device keeps playing on its guest session (reused when its
     /// token is still fresh, minted again otherwise).

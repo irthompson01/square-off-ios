@@ -172,9 +172,9 @@ actor SpyAPI: SquareOffAPI {
 
     // MARK: Friends, inbox, challenges
 
-    static let mia = PlayerCard(userID: "user-mia", username: "mia", displayName: "Mia K.", color: "#DD5144")
-    static let sam = PlayerCard(userID: "user-sam", username: "sam_plays", color: "#1DA462")
-    static let lee = PlayerCard(userID: "user-lee", username: "lee", color: "#FFCD46")
+    static let mia = PlayerSummary(userID: "user-mia", username: "mia", displayName: "Mia K.", color: "#DD5144")
+    static let sam = PlayerSummary(userID: "user-sam", username: "sam_plays", color: "#1DA462")
+    static let lee = PlayerSummary(userID: "user-lee", username: "lee", color: "#FFCD46")
 
     var friendsReply = FriendsList()
     var inboxReply = Inbox()
@@ -223,7 +223,7 @@ actor SpyAPI: SquareOffAPI {
     func sendFriendRequest(_ request: SendFriendRequest) async throws -> FriendRequestResult {
         try await hit("sendFriendRequest")
         friendRequests.append(request)
-        let card = request.code != nil ? codeOwnerReply.card : PlayerCard(userID: "user-\(request.username ?? "")", username: request.username ?? "", color: "#0583D2")
+        let card = request.code != nil ? codeOwnerReply.card : PlayerSummary(userID: "user-\(request.username ?? "")", username: request.username ?? "", color: "#0583D2")
         return FriendRequestResult(status: friendRequestStatus, user: card)
     }
     func acceptFriendRequest(id: Int) async throws { try await hit("acceptFriendRequest"); acceptedRequests.append(id) }
@@ -246,8 +246,8 @@ actor SpyAPI: SquareOffAPI {
     func createChallenge(_ challenge: NewChallenge) async throws -> Challenge {
         try await hit("createChallenge")
         createdChallenges.append(challenge)
-        return Challenge(id: createdChallenges.count, from: PlayerCard(userID: "user-1", username: "ian", color: "#0583D2"),
-                         to: PlayerCard(userID: challenge.toUserID ?? "", username: "friend", color: "#DD5144"),
+        return Challenge(id: createdChallenges.count, from: PlayerSummary(userID: "user-1", username: "ian", color: "#0583D2"),
+                         to: PlayerSummary(userID: challenge.toUserID ?? "", username: "friend", color: "#DD5144"),
                          mode: challenge.mode.rawValue, boardSize: challenge.boardSize ?? 6, secondsPerMove: challenge.secondsPerMove ?? 0,
                          roomCode: challenge.roomCode)
     }

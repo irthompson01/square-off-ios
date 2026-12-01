@@ -22,6 +22,10 @@ nonisolated enum DeepLink: Equatable {
     case puzzleTrack(id: String)
     /// `/puzzles/<puzzle id>`.
     case puzzle(id: String)
+    /// `/friends`: the Friends tab.
+    case friends
+    /// `/friends/add/<code>`: an add-me link. Nothing is sent until the player confirms.
+    case addFriend(code: String)
 
     static let scheme = OAuthCallback.scheme
 
@@ -41,6 +45,7 @@ nonisolated enum DeepLink: Equatable {
                 if let token, !token.isEmpty { return .verifyEmail(token: token) }
                 return parts.first.map { .verifyEmail(token: $0) }
             case "puzzles": return puzzleLink(parts, query: query)
+            case "friends": return friendsLink(parts)
             default: return nil
             }
         }
@@ -57,7 +62,18 @@ nonisolated enum DeepLink: Equatable {
             if parts.count > 1 { return .verifyEmail(token: parts[1]) }
         }
         if parts.first == "puzzles" { return puzzleLink(Array(parts.dropFirst()), query: query) }
+        if parts.first == "friends" { return friendsLink(Array(parts.dropFirst())) }
         return nil
+    }
+
+    /// The part of a friends link after `friends`: nothing, or `add/<code>`. Codes are 4 to 16
+    /// letters and digits; they are upper-cased, as the server does.
+    private static func friendsLink(_ parts: [String]) -> DeepLink? {
+        guard let first = parts.first else { return .friends }
+        guard first == "add", parts.count == 2 else { return nil }
+        let code = parts[1].uppercased()
+        guard (4...16).contains(code.count), code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return .addFriend(code: code)
     }
 
     /// The part of a puzzle link after `puzzles`: nothing, `daily`, `track/<id>` or a puzzle id.

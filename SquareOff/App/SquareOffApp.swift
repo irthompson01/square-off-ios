@@ -68,7 +68,8 @@ struct SquareOffApp: App {
     /// `-demoGame cpu|server|local4|busy|scoring|over`,
     /// `-demoScreen rules|setup|stats|profile|color|signin|register|checkEmail|verify|resend|forgot|feedback`
     /// (`-rulesSection <id>` with rules), `-demoScreen learn|lessons|puzzle|daily` (`-demoTrack <id>`,
-    /// `-demoPuzzle <id>`), `-demoResetToken <token>`, `-demoVerifyToken <token>`,
+    /// `-demoPuzzle <id>`), `-demoScreen friends|addFriend` (`-demoFriendCode <code>`), `-demoInvite YES`
+    /// (a friend's live invitation, mock backend), `-demoResetToken <token>`, `-demoVerifyToken <token>`,
     /// `-demoOnline host|guest|spectator|quickmatch` and `-backend production|local|mock`.
     private func openDemoGameIfRequested() {
         #if DEBUG
@@ -106,6 +107,10 @@ struct SquareOffApp: App {
             app.pendingFeedback = true
         case "lessons": app.showLearn(.track(UserDefaults.standard.string(forKey: "demoTrack") ?? "basics"))
         case "learn": app.showLearn(nil)
+        case "friends": app.selectedTab = .friends
+        case "addFriend":
+            app.selectedTab = .friends
+            app.pendingFriendCode = FriendCodeLink(code: UserDefaults.standard.string(forKey: "demoFriendCode") ?? MockSquareOffAPI.demoFriendCode)
         case "puzzle":
             // `-demoPuzzle <id>` picks the puzzle; the default shows a two-move tactic.
             app.showLearn(nil)
@@ -122,6 +127,16 @@ struct SquareOffApp: App {
         // `-demoVerifyToken <token>`: the verification sheet (a bad token shows the resend form).
         if let token = UserDefaults.standard.string(forKey: "demoVerifyToken") {
             app.pendingEmailVerification = VerifyToken(token: token)
+        }
+        // `-demoInvite YES`: a friend invites the demo account into a bot room (mock backend).
+        if UserDefaults.standard.bool(forKey: "demoInvite"), let mock = app.backend.api as? MockSquareOffAPI {
+            let roomServer = app.backend.roomServer
+            Task {
+                await app.accounts.restore()
+                await roomServer?.seedBotRoom(code: 42424, boardSize: 8, timer: 20, hostLevel: .maxMin)
+                await mock.seedIncomingLiveChallenge(roomCode: 42424, boardSize: 8)
+                await app.social.refreshInbox()
+            }
         }
         if let online = UserDefaults.standard.string(forKey: "demoOnline") {
             app.pendingPlayRoute = .play
@@ -238,6 +253,10 @@ struct RootView: View {
                         }
                 }
             }
+            Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
+                NavigationStack { FriendsView() }
+            }
+            .badge(app.social.badge)
             Tab("Profile", systemImage: "person", value: AppTab.profile) {
                 NavigationStack { ProfileView() }
             }
@@ -254,7 +273,14 @@ struct RootView: View {
         }
         .onChange(of: app.account.profile?.id) { old, new in
             app.puzzles.accountChanged(from: old, to: new)
+            app.social.accountChanged()
         }
+        .overlay(alignment: .top) {
+            if let invite = app.social.liveInvite, !app.isCovered {
+                LiveInvitePrompt(invite: invite).padding(.top, 4)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: app.social.liveInvite?.id)
         .onChange(of: app.pendingPopToRoot) { _, pop in
             guard pop else { return }
             playPath = NavigationPath()
@@ -268,6 +294,10 @@ struct RootView: View {
             await app.accounts.restore()
             await app.puzzles.refresh()
             app.reminders.replan(solvedToday: app.puzzles.isDailySolvedToday)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // The inbox poll is also the presence heartbeat: it runs only while the app is in front.
+            if phase == .active { app.social.activate() } else { app.social.deactivate() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -297,6 +327,13 @@ struct RootView: View {
         .sheet(item: $app.pendingEmailVerification) { verification in
             VerifyEmailView(token: verification.token)
                 .environment(app)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.overlay)
+        }
+        .sheet(item: $app.pendingFriendCode) { link in
+            AddFriendSheet(code: link.code)
+                .environment(app)
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.overlay)
         }
