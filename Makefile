@@ -38,7 +38,7 @@ API_PRIVATE_KEYS_DIR ?= $(CURDIR)/keys
 export API_PRIVATE_KEYS_DIR
 
 .PHONY: phone phone-build phone-install phone-launch devices generate build test \
-	archive export testflight bump release-check screenshots phone-admin build-admin test-admin
+	archive export export-check testflight bump release-check screenshots phone-admin build-admin test-admin
 
 screenshots:
 	scripts/store-screenshots.sh
@@ -92,11 +92,20 @@ export: archive
 	xcodebuild -exportArchive -archivePath $(ARCHIVE) -exportPath $(EXPORT_DIR) \
 		-exportOptionsPlist ExportOptions.plist -quiet
 
+# The archive is signed for development (automatic signing); the export re-signs it with the
+# "Square Off App Store" profile. This checks the build that would be uploaded, and uploads nothing.
+export-check: export
+	@mkdir -p $(EXPORT_DIR)/check && unzip -oq $(IPA) -d $(EXPORT_DIR)/check
+	@echo "--- exported build"; ENT=$$(codesign -d --entitlements :- $(EXPORT_DIR)/check/Payload/$(APP_NAME).app 2>/dev/null | tr -d '\n\t '); \
+	  echo "$$ENT" | grep -q 'aps-environment</key><string>production' || { echo "FAIL: the exported build is not signed for production push (regenerate and install the \"Square Off App Store\" profile)"; exit 1; }; \
+	  if echo "$$ENT" | grep -q 'get-task-allow</key><true/>'; then echo "FAIL: the exported build is debuggable (get-task-allow)"; exit 1; fi; \
+	  echo "aps-environment: production, not debuggable"
+
 # Run `make bump` before every upload (App Store Connect rejects a reused build number) and tag it
 # `v<version>-b<build>`. If a future Xcode drops altool, switch ExportOptions.plist `destination`
 # to `upload` and pass `-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`
 # to `xcodebuild -exportArchive` instead.
-testflight: export
+testflight: export-check
 	@test -n "$(ASC_KEY_ID)" -a -n "$(ASC_ISSUER_ID)" || \
 		{ echo "Set ASC_KEY_ID and ASC_ISSUER_ID (key file: keys/AuthKey_<id>.p8)"; exit 1; }
 	xcrun altool --upload-app -t ios -f $(IPA) --apiKey $(ASC_KEY_ID) --apiIssuer $(ASC_ISSUER_ID)
@@ -114,8 +123,9 @@ release-check: archive
 	@echo "--- entitlements sanity"; ENT=$$(codesign -d --entitlements :- $(ARCHIVE_APP) 2>/dev/null); \
 	  if echo "$$ENT" | grep -q 'mode=developer'; then echo "FAIL: Debug entitlements (mode=developer) in a Release archive"; exit 1; fi; \
 	  WWW=$$(echo "$$ENT" | grep -o 'www.square-off.com' | wc -l | tr -d ' '); test "$$WWW" = 2 && echo "www.square-off.com applinks + webcredentials present" || { echo "FAIL: expected 2 www.square-off.com entries, got $$WWW"; exit 1; }
-	@echo "--- push"; codesign -d --entitlements :- $(ARCHIVE_APP) 2>/dev/null | grep -A1 'aps-environment' | grep -q 'production' \
-	  && echo "aps-environment: production" \
-	  || { echo "FAIL: aps-environment is not production (turn on Push Notifications for the App ID, then regenerate the profile)"; exit 1; }
+	@echo "--- push"; ENT=$$(codesign -d --entitlements :- $(ARCHIVE_APP) 2>/dev/null); \
+	  echo "$$ENT" | grep -q 'aps-environment' || { echo "FAIL: no aps-environment in the archive (turn on Push Notifications for the App ID)"; exit 1; }; \
+	  grep -A1 'aps-environment' SquareOff/SquareOff.entitlements | grep -q 'production' || { echo "FAIL: SquareOff.entitlements does not ask for production push"; exit 1; }; \
+	  echo "aps-environment present. The archive is signed for development; the export re-signs it for production (make export-check)."
 	@echo "--- icon alpha (expect: no)"; sips -g hasAlpha $(ICON) | tail -1
 	@echo "--- privacy manifest"; test -f $(ARCHIVE_APP)/PrivacyInfo.xcprivacy && echo "PrivacyInfo.xcprivacy present" || echo "MISSING PrivacyInfo.xcprivacy"

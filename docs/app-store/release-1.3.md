@@ -10,7 +10,14 @@ These three are the reason a signed build of 1.3 has not been made yet.
 2. **Regenerate the "Square Off App Store" provisioning profile** after the capability is on, and install it. `ExportOptions.plist` signs the export manually with that profile; the old one has no push entitlement, so the export fails until it is replaced.
 3. **An Apple push key (`.p8`) for the server**, with its key id and the team id in the server's settings, and the server's topic set to `com.novastrada.squareoff`. The server's sender has only been run against a fake client so far.
 
-Then, with the Mac unlocked: `make release-check`. It now also fails unless the archive is signed with `aps-environment` `production`.
+Steps 1 and 2 were done on 2026-12-02, and `make release-check` and `make export-check` pass on this branch. Step 3 (the key in the server's settings) is still open.
+
+Two checks, both with the Mac unlocked and an Apple account signed in under Xcode › Settings › Accounts:
+
+- `make release-check` archives and checks the archive. The archive is signed for development (automatic signing), so its `aps-environment` reads `development`; the check only requires that push is present there and that `SquareOff.entitlements` asks for `production`.
+- `make export-check` exports with the "Square Off App Store" profile and checks the build that would be uploaded: `aps-environment` `production` and not debuggable. It uploads nothing. `make testflight` runs it first.
+
+Xcode opens a downloaded `.mobileprovision` as a document without installing it. Install profiles with Xcode › Settings › Accounts › Download Manual Profiles.
 
 ## What's New (App Store Connect, en-US)
 
@@ -40,5 +47,5 @@ Play a friend one move at a time.
 - [ ] The three owner steps above.
 - [ ] Web: turn-based routes and the notification sender deployed; `/game/*` in the AASA file.
 - [ ] App Privacy in App Store Connect: Device ID, matching the manifest. Privacy policy updated.
-- [ ] `make bump BUILD=<n>` (version is already 1.3.0), `make release-check`, `make testflight`.
+- [ ] `make bump BUILD=<n>` (version is already 1.3.0), `make release-check`, `make export-check`, `make testflight`.
 - [ ] On two phones, against production: challenge, accept, play both sides, get "your move" with the app closed, tap it and land in the game, let a deadline reminder arrive, resign, rematch, log out and confirm no more pushes arrive.
