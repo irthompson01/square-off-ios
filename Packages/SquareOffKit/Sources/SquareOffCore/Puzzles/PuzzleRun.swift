@@ -16,6 +16,8 @@ public struct PuzzleRun: Sendable, Equatable {
         case refuting
         /// The wrong move has been shown. Only "Try again" or "Solution" go on.
         case wrong
+        /// The answer was played; the rest of the game is being shown on the board.
+        case finishing
         case solved
     }
 
@@ -60,7 +62,7 @@ public struct PuzzleRun: Sendable, Equatable {
     public let startedAt: Date
     public private(set) var finishedAt: Date?
 
-    /// Shown once the refutation has played out.
+    /// Shown once the scripted line has played out: after a wrong move, or after the answer.
     private var verdict: Feedback?
     private let start: Game
 
@@ -74,7 +76,12 @@ public struct PuzzleRun: Sendable, Equatable {
 
     // MARK: Derived
 
+    /// True once the result can be shown: solved, and any play-out of the rest of the game is over.
     public var isFinished: Bool { status == .solved }
+    /// How the game ended after the answer of a puzzle with a solution line ("Blue wins by 4."), else nil.
+    public var ending: String? {
+        puzzle.solutionLine.map { PuzzleCopy.ending(finalDiff: $0.finalDiff) }
+    }
     public var isHintShowing: Bool { status == .awaiting && hintStep == stepIndex && !solutionShown }
     public var stepCount: Int { puzzle.solution.count }
 
@@ -85,7 +92,7 @@ public struct PuzzleRun: Sendable, Equatable {
     public var activeSeat: Int? {
         switch status {
         case .awaiting: Puzzle.solverSeat
-        case .replying, .refuting: pending.first?.seat
+        case .replying, .refuting, .finishing: pending.first?.seat
         case .wrong, .solved: nil
         }
     }
@@ -117,10 +124,12 @@ public struct PuzzleRun: Sendable, Equatable {
         return marked
     }
 
-    /// What to record once the attempt has ended, else nil. Wrong moves and abandoned attempts
-    /// are never recorded on their own.
+    /// What to record once the answer has been played, else nil. Wrong moves and abandoned
+    /// attempts are never recorded on their own. It is known as soon as the last move is down,
+    /// so it is not lost when the player leaves while the rest of the game is still being shown
+    /// (`finishing`), and the time taken does not include that.
     public var outcome: PuzzleOutcome? {
-        guard status == .solved, let finishedAt else { return nil }
+        guard status == .solved || status == .finishing, let finishedAt else { return nil }
         return PuzzleOutcome(
             solved: !solutionShown,
             mistakes: mistakes,
@@ -150,6 +159,13 @@ public struct PuzzleRun: Sendable, Equatable {
         if let reply = step.reply {
             status = .replying
             pending = [PendingMove(seat: Puzzle.opponentSeat, cell: reply)]
+        } else if let ending = puzzle.solutionLine, !ending.line.isEmpty {
+            // The attempt ends here; the stored line then plays the rest of the game.
+            status = .finishing
+            finishedAt = now
+            pending = Self.scripted(ending.line)
+            verdict = Feedback(.correct, PuzzleCopy.ending(finalDiff: ending.finalDiff))
+            feedback = Feedback(.correct, "That is the move. Watch how it ends.")
         } else {
             status = .solved
             finishedAt = now
@@ -157,13 +173,20 @@ public struct PuzzleRun: Sendable, Equatable {
         return placed.result
     }
 
-    /// Plays the next scripted move (Red's reply, or one move of a refutation).
+    /// Plays the next scripted move (Red's reply, or one move of a line to the end of the game).
     @discardableResult
     public mutating func advance() -> MoveResult? {
         guard let move = pending.first else { return nil }
         guard let placed = place(move.cell, by: move.seat) else {
             // Content the rules refuse: stop the script instead of looping on it.
             pending = []
+            if status == .finishing {
+                // The answer was right and is recorded; only the play-out is cut short.
+                status = .solved
+                feedback = verdict
+                verdict = nil
+                return nil
+            }
             status = .wrong
             feedback = verdict ?? Feedback(.wrong, "That is not the strongest move.")
             verdict = nil
@@ -177,7 +200,7 @@ public struct PuzzleRun: Sendable, Equatable {
             stepIndex += 1
             feedback = Feedback(.info, "\(placed.summary). Your move.")
         } else {
-            status = .wrong
+            status = status == .finishing ? .solved : .wrong
             feedback = verdict
             verdict = nil
         }
@@ -194,13 +217,13 @@ public struct PuzzleRun: Sendable, Equatable {
     /// Resets the board and marks every answer; the player still plays the moves. The attempt is
     /// then recorded as not solved.
     public mutating func reveal() {
-        guard status != .solved, !solutionShown else { return }
+        guard finishedAt == nil, !solutionShown else { return }
         resetBoard()
         solutionShown = true
     }
 
     public mutating func retry() {
-        guard status != .solved else { return }
+        guard finishedAt == nil else { return }
         resetBoard()
     }
 
@@ -240,9 +263,7 @@ public struct PuzzleRun: Sendable, Equatable {
                 return
             }
             status = .refuting
-            pending = refutation.line.enumerated().map { index, move in
-                PendingMove(seat: index % 2 == 0 ? Puzzle.opponentSeat : Puzzle.solverSeat, cell: move)
-            }
+            pending = Self.scripted(refutation.line)
             verdict = Feedback(.wrong, outcome)
             feedback = Feedback(.wrong, "Not this one. Watch how it ends.")
             return
@@ -269,6 +290,13 @@ public struct PuzzleRun: Sendable, Equatable {
         pending = [PendingMove(seat: Puzzle.opponentSeat, cell: reply.cell)]
         verdict = Feedback(.wrong, "Red scores \(PuzzleCopy.points(reply.gain)) in reply, so \(outcome). A better move exists.")
         feedback = Feedback(.wrong, "Not this one. Watch Red's answer.")
+    }
+
+    /// A stored line as scripted moves: Red plays first, then the sides alternate.
+    private static func scripted(_ line: [Cell]) -> [PendingMove] {
+        line.enumerated().map { index, cell in
+            PendingMove(seat: index % 2 == 0 ? Puzzle.opponentSeat : Puzzle.solverSeat, cell: cell)
+        }
     }
 
     /// Back to the starting position, keeping the counters of the attempt.

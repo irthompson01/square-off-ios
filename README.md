@@ -116,6 +116,7 @@ Lesson puzzles ship inside the app; the daily puzzle comes from the server. The 
 - **Parity:** `GoldenEngineTests` replays the server's recorded games ply for ply, and `PuzzleParityTests` replays every bundled puzzle against its `expect` block. `PuzzleFixtureTests` fails when the bundle and the captured catalogue disagree, which means the sync script is due.
 - **Fixtures:** `scripts/capture_puzzle_fixtures.sh` captures the puzzle routes from the docker server with one fresh guest. It rewrites the daily fixtures so they hold a lesson puzzle's position, never a daily answer.
 - **Where the code is:** the format, the attempt state machine (`PuzzleRun`, a port of the web's `puzzle-session.ts`) and the wording are in `SquareOffCore/Puzzles`; progress, the streak, cached dailies and the offline attempt queue are in `Services/PuzzleCenter.swift`; the screens are in `Features/Puzzles`.
+- **Endgames play out:** after a wrong move the game is played to the last cell from the puzzle's `refutations`, and after the right move from its `solution_line` (web repo, 2026-12-04); the result then says how the game ended. The attempt is recorded when the answer is played, before the play-out. A puzzle without the field ends at the answer, so the bundled packs must come from a web commit that has it (`manifest.json`).
 - **Daily reminder:** Profile › Preferences. A local notification, so it needs notification permission but no push service (`Services/DailyReminder.swift`).
 
 ## Friends

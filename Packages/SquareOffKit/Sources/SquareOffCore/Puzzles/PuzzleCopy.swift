@@ -75,6 +75,13 @@ public enum PuzzleCopy {
             : "That wins by \(finalDiff), but it is not the move asked for."
     }
 
+    /// How the game ended once the line after the answer has been played.
+    public static func ending(finalDiff: Int) -> String {
+        if finalDiff > 0 { return "Blue wins by \(finalDiff)." }
+        if finalDiff < 0 { return "Red wins by \(-finalDiff)." }
+        return "The game ends level: a draw."
+    }
+
     static func describe(_ shape: BoardShape) -> String {
         "\(shape.size)×\(shape.size) \(shape.kind.rawValue)"
     }

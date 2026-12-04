@@ -84,6 +84,30 @@ struct PuzzleParityTests {
         #expect(checked > 20)
     }
 
+    /// After the answer of an endgame the stored line fills the board and ends at its difference:
+    /// ahead for `win`, level for `draw`.
+    @Test func everySolutionLineEndsAtItsFinalDifference() throws {
+        var checked = 0
+        for puzzle in library.puzzles where puzzle.theme == "endgame" {
+            let ending = try #require(puzzle.solutionLine, "\(puzzle.id)")
+            #expect(puzzle.solution.count == 1 && puzzle.solution[0].accept.count == 1, "\(puzzle.id)")
+            var game = try puzzle.startingGame()
+            for (index, cell) in ([puzzle.solution[0].accept[0]] + ending.line).enumerated() {
+                try game.puzzlePlace(cell, by: index % 2 == 0 ? Puzzle.solverSeat : Puzzle.opponentSeat)
+            }
+            #expect(game.isOver, "\(puzzle.id)")
+            #expect(game.players[0].score - game.players[1].score == ending.finalDiff, "\(puzzle.id)")
+            if puzzle.goal.kind == .draw {
+                #expect(ending.finalDiff == 0, "\(puzzle.id)")
+            } else {
+                #expect(ending.finalDiff > 0, "\(puzzle.id)")
+            }
+            checked += 1
+        }
+        #expect(checked == 10)
+        #expect(library.puzzles.filter { $0.theme != "endgame" }.allSatisfy { $0.solutionLine == nil })
+    }
+
     /// `win` means a win under the game's own rule, and `draw` a draw on points, shapes and diamonds.
     @Test func exactAnswersLeadToTheResultAsked() throws {
         for puzzle in library.puzzles where puzzle.goal.kind?.isExact == true && puzzle.solution.count == 1 {
@@ -289,7 +313,59 @@ struct PuzzleRunTests {
 
         run.retry()
         run.tap(puzzle.solution[0].accept[0], now: t0)
+        runScript(&run)
         #expect(run.status == .solved)
+    }
+
+    @Test func theRightEndgameMoveIsPlayedOutToTheLastCell() throws {
+        let puzzle = try puzzle("endgame-4x4-001")
+        let ending = try #require(puzzle.solutionLine)
+        var run = try PuzzleRun(puzzle: puzzle, startedAt: t0)
+
+        run.tap(puzzle.solution[0].accept[0], now: t0.addingTimeInterval(12))
+        #expect(run.status == .finishing)
+        #expect(!run.isFinished)
+        #expect(run.feedback == .init(.correct, "That is the move. Watch how it ends."))
+        #expect(run.pending.map(\.cell) == ending.line)
+        #expect(run.pending.first?.seat == Puzzle.opponentSeat)
+        #expect(run.activeSeat == Puzzle.opponentSeat)
+        // The attempt is over and can be recorded before the rest of the game is shown.
+        let recorded = try #require(run.outcome)
+        #expect(recorded.solved && recorded.mistakes == 0 && recorded.durationMs == 12_000)
+        // Nothing restarts it.
+        run.retry()
+        run.reveal()
+        run.tap(ending.line[0], now: t0)
+        #expect(run.status == .finishing)
+        #expect(run.pending.count == ending.line.count)
+
+        runScript(&run)
+        #expect(run.status == .solved)
+        #expect(run.isFinished)
+        #expect(run.game.isOver)
+        #expect(run.game.players[0].score - run.game.players[1].score == ending.finalDiff)
+        #expect(run.feedback == .init(.correct, "Blue wins by 4."))
+        #expect(run.ending == "Blue wins by 4.")
+        #expect(run.outcome == recorded)
+    }
+
+    @Test func aPuzzleWithoutASolutionLineEndsAtTheAnswer() throws {
+        let stored = try puzzle("endgame-4x4-001")
+        let older = Puzzle(id: stored.id, revision: stored.revision, boardSize: stored.boardSize, setup: stored.setup,
+                           goal: stored.goal, solution: stored.solution, refutations: stored.refutations,
+                           theme: stored.theme, difficulty: stored.difficulty, text: stored.text, expect: stored.expect)
+        var run = try PuzzleRun(puzzle: older, startedAt: t0)
+        run.tap(older.solution[0].accept[0], now: t0)
+        #expect(run.status == .solved)
+        #expect(run.pending.isEmpty)
+        #expect(run.ending == nil)
+        #expect(!run.game.isOver)
+    }
+
+    @Test func endingWordingForEveryOutcome() {
+        #expect(PuzzleCopy.ending(finalDiff: 4) == "Blue wins by 4.")
+        #expect(PuzzleCopy.ending(finalDiff: 0) == "The game ends level: a draw.")
+        #expect(PuzzleCopy.ending(finalDiff: -3) == "Red wins by 3.")
     }
 
     @Test func aWrongDrawMoveSaysOneMoveHoldsTheDraw() throws {
@@ -304,7 +380,12 @@ struct PuzzleRunTests {
 
         run.retry()
         run.tap(puzzle.solution[0].accept[0], now: t0)
+        #expect(run.status == .finishing)
+        runScript(&run)
         #expect(run.status == .solved)
+        #expect(run.game.isOver)
+        #expect(run.game.players[0].score == run.game.players[1].score)
+        #expect(run.ending == "The game ends level: a draw.")
         #expect(run.outcome?.mistakes == 1)
     }
 
@@ -436,6 +517,7 @@ struct ExternalPacksTests {
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "daily.json" }
         var count = 0
         var goals: [String: Int] = [:]
+        var lines = 0
         for file in files {
             let pack = try JSONDecoder().decode(PuzzlePack.self, from: Data(contentsOf: file))
             for puzzle in pack.puzzles {
@@ -457,9 +539,16 @@ struct ExternalPacksTests {
                     while !run.pending.isEmpty { run.advance() }
                 }
                 #expect(run.status == .solved, "\(puzzle.id)")
+                if puzzle.theme == "endgame" {
+                    // The line after the answer was played to the last cell and ends where it says.
+                    let ending = try #require(puzzle.solutionLine, "\(puzzle.id)")
+                    lines += 1
+                    #expect(run.game.isOver, "\(puzzle.id)")
+                    #expect(run.game.players[0].score - run.game.players[1].score == ending.finalDiff, "\(puzzle.id)")
+                }
             }
         }
-        print("external packs: \(files.count) files, \(count) puzzles, goals \(goals.sorted { $0.key < $1.key })")
+        print("external packs: \(files.count) files, \(count) puzzles, \(lines) solution lines, goals \(goals.sorted { $0.key < $1.key })")
         #expect(count > 0)
     }
 }
