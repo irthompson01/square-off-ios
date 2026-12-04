@@ -1,1 +1,8 @@
-First release.
+Puzzles, friends and turn-based games.
+
+• Puzzles: 80 short lessons that teach one idea at a time, and a daily puzzle that is the same for everyone. Keep a streak going and share your result.
+• Friends: add friends by username or with your add-me link, see who is online, and invite a friend straight into your room.
+• Turn-based games: challenge a friend and play one move at a time, with one, three or seven days per move.
+• Notifications for your move, new challenges and friend requests, and an optional daily puzzle reminder. You choose which ones.
+• You stay in control: every friend request needs your yes, and you can remove, block or report a player at any time.
+• Change your username and add a display name.
