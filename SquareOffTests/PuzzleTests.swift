@@ -389,6 +389,41 @@ struct PuzzleSessionTests {
         #expect(outcomes.count == 1)
     }
 
+    @Test func theRightEndgameMoveIsReportedAtOnceThenPlaysOut() async throws {
+        let session = try session("endgame-4x4-001")
+        var outcomes: [PuzzleOutcome] = []
+        session.onFinished = { outcomes.append($0) }
+
+        session.tap(session.puzzle.solution[0].accept[0])
+        #expect(session.run.status == .finishing)
+        #expect(session.isScripting && !session.canTap)
+        #expect(!session.run.isFinished)
+        // Recorded before the rest of the game is shown, so leaving now loses nothing.
+        #expect(outcomes.count == 1)
+        #expect(outcomes.first?.solved == true)
+
+        try await waitUntil { session.run.status == .solved }
+        #expect(session.run.game.isOver)
+        #expect(session.run.ending == "Blue wins by 4.")
+        #expect(session.placeCount == 1 + (session.puzzle.solutionLine?.line.count ?? 0))
+        #expect(outcomes.count == 1)
+    }
+
+    @Test func leavingDuringThePlayOutStopsItAndKeepsTheResult() async throws {
+        let session = try PuzzleSession(puzzle: bundled("endgame-4x4-001"))
+        session.playsSounds = false
+        session.scriptDelay = .milliseconds(200)
+        var outcomes: [PuzzleOutcome] = []
+        session.onFinished = { outcomes.append($0) }
+
+        session.tap(session.puzzle.solution[0].accept[0])
+        session.stop()
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(session.run.status == .finishing)
+        #expect(session.placeCount == 1)
+        #expect(outcomes.count == 1)
+    }
+
     @Test func aRefutationPlaysOutThenWaitsForTryAgain() async throws {
         let session = try session("endgame-4x4-001")
         let refutation = try #require(session.puzzle.refutations.first)

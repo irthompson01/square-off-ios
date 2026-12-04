@@ -7,7 +7,7 @@ import SwiftUI
 /// the pause before each scripted move, tile spins, sounds and haptic triggers.
 @Observable
 final class PuzzleSession: Identifiable {
-    /// The pause before Red's reply or each move of a refutation (web `SCRIPTED_MOVE_MS`).
+    /// The pause before Red's reply or each move of a line to the end (web `SCRIPTED_MOVE_MS`).
     static let scriptedMoveDelay: Duration = .milliseconds(750)
     /// The same with Reduce Motion on.
     static let reducedMotionDelay: Duration = .milliseconds(120)
@@ -17,7 +17,8 @@ final class PuzzleSession: Identifiable {
     /// Bumped on every tile placed and on every scoring move (haptics).
     private(set) var placeCount = 0
     private(set) var scoreCount = 0
-    /// Called once, when the puzzle is finished.
+    /// Called once, when the last move of the answer is played: before the rest of an endgame
+    /// is shown on the board.
     var onFinished: ((PuzzleOutcome) -> Void)?
     /// Overrides the pause before scripted moves (tests use `.zero`).
     var scriptDelay: Duration?
@@ -39,7 +40,7 @@ final class PuzzleSession: Identifiable {
     }
     var canTap: Bool { run.status == .awaiting }
     /// A scripted move is on its way: the help buttons wait.
-    var isScripting: Bool { run.status == .replying || run.status == .refuting }
+    var isScripting: Bool { run.status == .replying || run.status == .refuting || run.status == .finishing }
 
     func tap(_ cell: Cell) {
         guard let result = run.tap(cell, now: now()) else { return }
