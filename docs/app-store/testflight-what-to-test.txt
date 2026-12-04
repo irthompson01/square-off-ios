@@ -8,7 +8,7 @@ Thanks for testing Square Off. Everything talks to production (square-off.com).
 6. Create a password account with a real address: you should land on "Check your email"; the email link should open the app and verify; then log in.
 7. Profile > Account > Delete account on a throwaway account, then try to log in with it.
 8. iPad: rotate, Split View at one third width, play a game.
-9. Learn > Lessons: solve a puzzle, get one wrong on purpose, use a hint. Learn > Daily puzzle: solve it; the streak should show on Home. Turn on Profile > Preferences > Daily puzzle reminder.
+9. Learn > Lessons: solve a puzzle, get one wrong on purpose, use a hint. Solve one in Endgames: after the right move the rest of the game should play out and the result should say how it ended. Learn > Daily puzzle: solve it; the streak should show on Home. Turn on Profile > Preferences > Daily puzzle reminder.
 10. Open https://square-off.com/puzzles/daily from Messages: it should open the app on the daily puzzle.
 11. Friends, on two phones with two accounts: add by username, and add with the add-me link sent by Messages. Accept. Each should see the other's green dot within a minute.
 12. Create an online room and invite the friend from the waiting room: the other phone should show the invitation and join.
