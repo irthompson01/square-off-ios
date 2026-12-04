@@ -1,0 +1,17 @@
+{
+    "detail": [
+        {
+            "type": "missing",
+            "loc": [
+                "body",
+                "solved"
+            ],
+            "msg": "Field required",
+            "input": {
+                "puzzle_id": "square-4x4-001",
+                "puzzle_revision": 1,
+                "context": "lesson"
+            }
+        }
+    ]
+}

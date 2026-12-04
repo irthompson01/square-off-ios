@@ -83,6 +83,83 @@ public protocol SquareOffAPI: Sendable {
 
     // MARK: modelAPI
     func cpuMove(_ request: CPUMoveRequest) async throws -> CPUMoveResponse
+
+    // MARK: puzzleAPI
+    /// `GET /puzzles/catalog`: lesson tracks and puzzle summaries, no solutions. No session needed.
+    func puzzleCatalog() async throws -> PuzzleCatalog
+    /// `GET /puzzles/{id}`: the stored puzzle (404 `puzzle_not_found`; a daily-pool puzzle is
+    /// 404 until its first day opens).
+    func puzzle(id: String) async throws -> Puzzle
+    /// `GET /puzzles/daily?date=`: the daily for the player's local date (400 `invalid_date`,
+    /// 404 `daily_not_available`). `attempt` and `streak` come only with a session.
+    func dailyPuzzle(date: String) async throws -> DailyPuzzleResponse
+    /// `POST /puzzles/attempts`: an idempotent upsert for a user or guest session (404
+    /// `puzzle_not_found`, 409 `revision_mismatch`, 422 `date_out_of_window` / `daily_mismatch` /
+    /// `invalid_attempt`).
+    func recordPuzzleAttempt(_ request: PuzzleAttemptRequest) async throws -> PuzzleAttemptResponse
+    /// `POST /puzzles/attempts/batch`: up to 100 queued attempts, each answered on its own.
+    func recordPuzzleAttempts(_ request: PuzzleAttemptBatchRequest) async throws -> PuzzleAttemptBatchResponse
+    /// `GET /puzzles/progress?date=`: solved lessons, per-track counts and the streak.
+    func puzzleProgress(date: String) async throws -> PuzzleProgress
+
+    // MARK: socialAPI (signed-in accounts only; a guest gets 401 `account_required`)
+    func accountSettings() async throws -> AccountSettings
+    /// `PATCH /account/settings` with a non-empty subset (422 `invalid_settings`).
+    func updateAccountSettings(_ update: AccountSettingsUpdate) async throws -> AccountSettings
+    func friends() async throws -> FriendsList
+    /// `POST /friends/requests` by exact username or add-me code. 404 `user_not_found`; 409
+    /// `cannot_friend_self`, `user_blocked`, `already_friends`, `request_pending`,
+    /// `friend_limit_reached`, `request_limit_reached`.
+    func sendFriendRequest(_ request: SendFriendRequest) async throws -> FriendRequestResult
+    /// 404 `request_not_found`, 409 `friend_limit_reached`.
+    func acceptFriendRequest(id: Int) async throws
+    func declineFriendRequest(id: Int) async throws
+    /// Withdraws a request the caller sent.
+    func cancelFriendRequest(id: Int) async throws
+    /// 404 `not_friends`.
+    func removeFriend(userID: String) async throws
+    func blockedPlayers() async throws -> [BlockedPlayer]
+    /// Also removes the friendship and ends challenges and games between the two.
+    func blockPlayer(userID: String) async throws
+    func unblockPlayer(userID: String) async throws
+    func reportPlayer(_ request: ReportRequest) async throws -> ReportResponse
+    /// The caller's add-me code. Limited to 60 calls an hour: cache it.
+    func friendCode() async throws -> FriendCode
+    /// A new code; the old one stops working.
+    func rotateFriendCode() async throws -> FriendCode
+    /// Who a code belongs to (404 `user_not_found`). Nothing is sent to that player.
+    func friendCodeOwner(code: String) async throws -> FriendCodeOwner
+    /// `GET /inbox`: what is waiting, and the caller's presence heartbeat.
+    func inbox() async throws -> Inbox
+    func challenges() async throws -> ChallengesList
+    /// `POST /challenges`. 403 `not_friends` / `not_room_host`; 404 `room_not_found`; 409 `room_full`,
+    /// `challenge_pending`, `challenge_limit_reached`, `game_limit_reached`; 422 `invalid_challenge`.
+    func createChallenge(_ challenge: NewChallenge) async throws -> Challenge
+    /// 404 `challenge_not_found`; 409 `challenge_expired`, `game_limit_reached`.
+    func acceptChallenge(id: Int) async throws -> ChallengeAccepted
+    func declineChallenge(id: Int) async throws
+    /// Withdraws a challenge the caller sent.
+    func cancelChallenge(id: Int) async throws
+
+    // MARK: correspondenceAPI (turn-based games; signed-in accounts only)
+    /// `GET /correspondence?status=active|finished`. Active games come with the caller's moves
+    /// first, then the nearest deadline; finished ones newest first.
+    func turnBasedGames(status: String, limit: Int, offset: Int) async throws -> [TurnBasedGameSummary]
+    /// `GET /correspondence/{id}`. With `sincePly`, nil means "nothing has changed" (204).
+    /// 404 `game_not_found`, 403 `not_a_player`.
+    func turnBasedGame(id: Int, sincePly: Int?) async throws -> TurnBasedGame?
+    /// `POST /correspondence/{id}/moves`. 409 `game_over`, `stale_ply`, `not_your_turn`,
+    /// `tile_occupied`; 422 `invalid_move`. Sending the same move twice is answered, not replayed.
+    func playTurnBasedMove(gameID: Int, cell: Cell, ply: Int) async throws -> TurnBasedGame
+    /// `POST /correspondence/{id}/resign` (409 `game_over`). Before both players have moved the
+    /// game is aborted instead and does not count.
+    func resignTurnBasedGame(id: Int) async throws -> TurnBasedGame
+
+    // MARK: devices
+    /// `PUT /devices`: registers this device's push token for the account (422 `invalid_device`).
+    func registerDevice(_ registration: DeviceRegistration) async throws
+    /// `DELETE /devices/{token}`: call before logging out; `/logout` leaves tokens in place.
+    func unregisterDevice(token: String) async throws
 }
 
 public enum APIError: Error, Equatable {

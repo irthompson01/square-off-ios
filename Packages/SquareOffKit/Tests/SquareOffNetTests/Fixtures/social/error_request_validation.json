@@ -1,0 +1,15 @@
+{
+    "detail": [
+        {
+            "type": "value_error",
+            "loc": [
+                "body"
+            ],
+            "msg": "Value error, send exactly one of username or code",
+            "input": {},
+            "ctx": {
+                "error": {}
+            }
+        }
+    ]
+}

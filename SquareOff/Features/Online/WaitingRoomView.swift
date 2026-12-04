@@ -36,6 +36,11 @@ struct WaitingRoomView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden(true)
+        .task(id: app.online.state.roomInfo?.code) {
+            // A new room: nobody is invited yet. The list of friends is the Friends tab's.
+            app.social.roomChanged()
+            if app.online.state.roomInfo?.role == .host { await app.social.loadFriends() }
+        }
         .onChange(of: app.online.state) { _, state in
             if case .idle = state { dismiss() }
             if case .playing = state { startWatchdog?.cancel() }
@@ -125,6 +130,9 @@ struct WaitingRoomView: View {
                     .card(fill: Theme.surfaceSecondary, radius: 12)
                 }
                 seats(info)
+                if info.role == .host, info.seats.count < 4 {
+                    InviteFriendsSection(roomCode: info.code)
+                }
             } else {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)

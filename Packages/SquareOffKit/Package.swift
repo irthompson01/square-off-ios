@@ -10,10 +10,15 @@ let package = Package(
     ],
     targets: [
         // Pure game rules. Port of hero-client/src/modules (board-logic.ts, game-move-engine.ts, game-end-ranking.ts).
-        .target(name: "SquareOffCore"),
+        // Also carries the bundled lesson puzzle packs (`scripts/sync-puzzles.sh`).
+        .target(name: "SquareOffCore", resources: [.copy("Resources/Puzzles")]),
         // REST contract with the FastAPI server, mirroring hero-client/src/services/*.ts.
         .target(name: "SquareOffNet", dependencies: ["SquareOffCore"]),
-        .testTarget(name: "SquareOffCoreTests", dependencies: ["SquareOffCore"]),
+        .testTarget(
+            name: "SquareOffCoreTests",
+            dependencies: ["SquareOffCore"],
+            resources: [.copy("Fixtures")]
+        ),
         .testTarget(
             name: "SquareOffNetTests",
             dependencies: ["SquareOffNet"],

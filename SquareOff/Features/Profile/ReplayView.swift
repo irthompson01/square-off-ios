@@ -45,7 +45,7 @@ struct ReplayView: View {
     private func content(_ payload: GameReplayPayload, _ game: Game) -> some View {
         ScrollView {
             VStack(spacing: 14) {
-                Text("Game #\(payload.gameId) · \(payload.gameType) · \(payload.boardSize)×\(payload.boardSize). The highlighted card is the side to move; scores update after each move.")
+                Text("Game #\(payload.gameId) · \(StatsView.gameTypeLabel(payload.gameType).lowercased()) ·\(payload.boardSize)×\(payload.boardSize). The highlighted card is the side to move; scores update after each move.")
                     .font(.footnote)
                     .foregroundStyle(Theme.foregroundSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

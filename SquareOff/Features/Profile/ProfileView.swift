@@ -13,6 +13,8 @@ struct ProfileView: View {
     @State private var isEditing = false
     @State private var firstName = ""
     @State private var lastName = ""
+    @State private var username = ""
+    @State private var publicName = ""
     @State private var colorHex = Theme.playerColors[0]
     @State private var isSaving = false
     @State private var saveError: String?
@@ -155,6 +157,7 @@ struct ProfileView: View {
     private func rows(_ profile: ProfileResponse) -> some View {
         VStack(spacing: 0) {
             row("Username", profile.username)
+            if let name = profile.publicName, !name.isEmpty { row("Display name", name) }
             row("Email", profile.email)
             row("First name", profile.firstName.isEmpty ? "Not set" : profile.firstName, dim: profile.firstName.isEmpty)
             row("Last name", profile.lastName.isEmpty ? "Not set" : profile.lastName, dim: profile.lastName.isEmpty)
@@ -187,6 +190,26 @@ struct ProfileView: View {
 
     private func editor(_ profile: ProfileResponse) -> some View {
         VStack(alignment: .leading, spacing: 16) {
+            let lockedUntil = Self.changeDate(profile.usernameChangeAvailableAt)
+            LabeledField(label: "Username", help: lockedUntil.map { "You can change it again on \($0)." }
+                ?? "How friends find you. Letters, numbers, dots, dashes and underscores; it can change once every 30 days.") {
+                TextField("Username", text: $username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textContentType(.username)
+                    .foregroundStyle(lockedUntil == nil ? Theme.foreground : Theme.muted)
+                    .disabled(lockedUntil != nil)
+                    .onChange(of: username) { _, new in
+                        if new.count > 32 { username = String(new.prefix(32)) }
+                    }
+            }
+            LabeledField(label: "Display name (optional)", help: "Shown to friends under your username.") {
+                TextField("Display name", text: $publicName)
+                    .foregroundStyle(Theme.foreground)
+                    .onChange(of: publicName) { _, new in
+                        if new.count > 50 { publicName = String(new.prefix(50)) }
+                    }
+            }
             LabeledField(label: "First name") {
                 TextField("First name", text: $firstName).textContentType(.givenName).foregroundStyle(Theme.foreground)
             }
@@ -220,6 +243,8 @@ struct ProfileView: View {
         guard let profile = app.account.profile else { return }
         firstName = profile.firstName
         lastName = profile.lastName
+        username = profile.username
+        publicName = profile.publicName ?? ""
         colorHex = profile.color.isEmpty ? Theme.playerColors[0] : profile.color
         saveError = nil
         isEditing = true
@@ -231,7 +256,14 @@ struct ProfileView: View {
         Task {
             defer { isSaving = false }
             do {
-                try await app.accounts.updateProfile(firstName: firstName, lastName: lastName, colorHex: colorHex)
+                let profile = app.account.profile
+                let handle = username.trimmingCharacters(in: .whitespaces)
+                let shown = publicName.trimmingCharacters(in: .whitespaces)
+                // Only what changed: sending the handle again would be a change for the cooldown.
+                try await app.accounts.updateProfile(
+                    firstName: firstName, lastName: lastName, colorHex: colorHex,
+                    username: handle.isEmpty || handle == profile?.username ? nil : handle,
+                    publicName: shown == (profile?.publicName ?? "") ? nil : shown)
                 isEditing = false
                 app.toasts.success("Profile updated")
             } catch {
@@ -331,6 +363,14 @@ struct ProfileView: View {
             SettingsToggle(title: "Music", description: "Music by Missy Cundiff", isOn: $musicEnabled)
             SettingsToggle(title: "Haptics", isOn: $hapticsEnabled)
             SettingsToggle(title: "Starfield", isOn: $starsEnabled)
+            Theme.separator.frame(height: 1)
+            DailyReminderSettings()
+            if app.account.isSignedIn {
+                Theme.separator.frame(height: 1)
+                PresenceSettings()
+                Theme.separator.frame(height: 1)
+                PushSettings()
+            }
         }
         .padding(20)
         .card()
@@ -393,5 +433,121 @@ struct ProfileView: View {
         formatter.dateFormat = "yyyy-MM-dd"
         guard let date = formatter.date(from: String(createdAt.prefix(10))) else { return nil }
         return date.formatted(date: .numeric, time: .omitted)
+    }
+
+    /// The day the username may change again, when that day is still ahead; else nil.
+    static func changeDate(_ availableAt: String?, now: Date = Date()) -> String? {
+        guard let availableAt else { return nil }
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = withFraction.date(from: availableAt) ?? ISO8601DateFormatter().date(from: availableAt), date > now else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+}
+
+/// Preferences › the daily-puzzle reminder: a switch, and the time once it is on.
+private struct DailyReminderSettings: View {
+    @Environment(AppModel.self) private var app
+    @State private var isDenied = false
+
+    var body: some View {
+        let reminders = app.reminders
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsToggle(
+                title: "Daily puzzle reminder",
+                description: "A notification when today's puzzle is waiting.",
+                isOn: Binding(
+                    get: { reminders.isEnabled },
+                    set: { enabled in
+                        Task { isDenied = !(await reminders.setEnabled(enabled, solvedToday: app.puzzles.isDailySolvedToday)) }
+                    }
+                )
+            )
+            if reminders.isEnabled {
+                DatePicker(
+                    "Remind me at",
+                    selection: Binding(
+                        get: { reminders.time },
+                        set: { reminders.setTime($0, solvedToday: app.puzzles.isDailySolvedToday) }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.foreground)
+            }
+            if isDenied {
+                Text("Notifications are turned off for Square Off. Allow them in Settings to get the reminder.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Preferences › whether friends see this player as online.
+private struct PresenceSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let social = app.social
+        SettingsToggle(
+            title: "Show when I'm online",
+            description: "Friends see a green dot while you have the app open.",
+            isOn: Binding(
+                get: { social.settings?.showOnline ?? true },
+                set: { value in
+                    Task {
+                        do {
+                            try await social.setShowOnline(value)
+                        } catch {
+                            app.toasts.danger(SocialCenter.message(for: error, fallback: "Could not save the setting."))
+                        }
+                    }
+                }
+            )
+        )
+        .disabled(social.settings == nil)
+        .task(id: app.account.profile?.id) { await social.loadSettings() }
+    }
+}
+
+/// Preferences › which notifications this account gets on its devices.
+private struct PushSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let social = app.social
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel("Notifications")
+            toggle("Friend requests", \.pushFriendRequests) { AccountSettingsUpdate(pushFriendRequests: $0) }
+            toggle("Challenges and invitations", \.pushChallenges) { AccountSettingsUpdate(pushChallenges: $0) }
+            toggle("Your move and game over", \.pushYourMove) { AccountSettingsUpdate(pushYourMove: $0) }
+            toggle("Running out of time", \.pushReminders) { AccountSettingsUpdate(pushReminders: $0) }
+            if app.push.isDenied {
+                Text("Notifications are turned off for Square Off. Allow them in Settings to get these.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .disabled(social.settings == nil)
+        .task(id: app.account.profile?.id) { await social.loadSettings() }
+    }
+
+    private func toggle(_ title: String, _ value: KeyPath<AccountSettings, Bool>, _ update: @escaping (Bool) -> AccountSettingsUpdate) -> some View {
+        SettingsToggle(title: title, isOn: Binding(
+            get: { app.social.settings?[keyPath: value] ?? true },
+            set: { isOn in
+                Task {
+                    do {
+                        try await app.social.update(update(isOn))
+                        if isOn { await app.push.requestIfNeeded() }
+                    } catch {
+                        app.toasts.danger(SocialCenter.message(for: error, fallback: "Could not save the setting."))
+                    }
+                }
+            }
+        ))
     }
 }

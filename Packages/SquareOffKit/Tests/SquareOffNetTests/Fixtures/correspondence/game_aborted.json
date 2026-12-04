@@ -1,0 +1,37 @@
+{
+    "game_id": 2732,
+    "status": "aborted",
+    "board_size": 8,
+    "seconds_per_move": 604800,
+    "ply": 0,
+    "your_participant_id": 5027,
+    "to_move_participant_id": null,
+    "deadline_at": null,
+    "ended_at": "2026-12-01T00:34:25.605191+00:00",
+    "result": {
+        "reason": "aborted",
+        "winner_participant_id": null
+    },
+    "server_time": "2026-12-01T00:34:25.606061+00:00",
+    "participants": [
+        {
+            "participant_id": 5027,
+            "board_slot_id": 1,
+            "display_name": "friend_blue",
+            "color": "#0583D2",
+            "participant_type": "user",
+            "cpu_type": null,
+            "user_id": "93e362ef-661c-4a70-ba61-ab9c1c49c414"
+        },
+        {
+            "participant_id": 5028,
+            "board_slot_id": 2,
+            "display_name": "friend_red",
+            "color": "#FF3131",
+            "participant_type": "user",
+            "cpu_type": null,
+            "user_id": "e9076f99-498a-43df-9ec6-65ffbbb943c4"
+        }
+    ],
+    "turns": []
+}

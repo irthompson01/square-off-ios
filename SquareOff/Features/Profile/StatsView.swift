@@ -219,6 +219,11 @@ struct StatsView: View {
     }
 
     /// The server labels CPU opponents by type ("CPU (max-min)"); show the level name instead.
+    /// The server's game type in words: turn-based games are stored as `correspondence`.
+    static func gameTypeLabel(_ type: String) -> String {
+        type == "correspondence" ? "Turn-based" : type
+    }
+
     static func opponentLabel(_ label: String) -> String {
         guard label.hasPrefix("CPU ("), label.hasSuffix(")") else { return label }
         let type = String(label.dropFirst(5).dropLast())
@@ -271,7 +276,7 @@ struct StatsView: View {
 
     private func historyRow(_ row: RecentGameRow) -> some View {
         HStack(spacing: 12) {
-            Text(row.gameType.uppercased())
+            Text(Self.gameTypeLabel(row.gameType).uppercased())
                 .font(Theme.display(10, relativeTo: .caption2)).tracking(1).foregroundStyle(Theme.muted)
                 .frame(width: 52, alignment: .leading)
             Text(Self.opponentLabel(row.opponentLabel)).font(.subheadline).foregroundStyle(Theme.foreground).lineLimit(1)

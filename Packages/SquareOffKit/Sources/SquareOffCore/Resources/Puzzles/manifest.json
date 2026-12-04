@@ -1,0 +1,8 @@
+{
+  "source_commit": "c961a56",
+  "packs": [
+    "10-basics.json",
+    "20-tactics.json",
+    "30-endgames.json"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+    "friends": [],
+    "incoming": [],
+    "outgoing": [
+        {
+            "id": 4,
+            "created_at": "2026-12-01T00:00:04.332115+00:00",
+            "to": {
+                "user_id": "93e362ef-661c-4a70-ba61-ab9c1c49c414",
+                "username": "friend_blue",
+                "display_name": null,
+                "color": "#0583D2"
+            }
+        }
+    ]
+}

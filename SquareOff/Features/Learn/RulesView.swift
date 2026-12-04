@@ -6,6 +6,9 @@ import SwiftUI
 struct RulesView: View {
     /// Inside the in-game sheet, under a `SheetHeader`: no page heading of its own.
     var embedded = false
+    /// Set when the screen is pushed (Learn › How to play): a back button above the heading.
+    var backTitle: String? = nil
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(AppModel.self) private var app
     @State private var expanded: Set<String> = ["section-intro"]
@@ -49,7 +52,8 @@ struct RulesView: View {
             .presentationDragIndicator(.visible)
             .presentationBackground(Theme.overlay)
         }
-        .task {
+        .environment(\.rulebookShowsPuzzleLinks, !embedded)
+        .task(id: app.pendingRulesSection) {
             guard let section = app.pendingRulesSection else { return }
             app.pendingRulesSection = nil
             try? await Task.sleep(for: .milliseconds(150))
@@ -61,6 +65,9 @@ struct RulesView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if let backTitle {
+                        BackButton(title: backTitle) { dismiss() }
+                    }
                     if !embedded {
                         PageHeading(title: "How to Play", description: "Rules, scoring, multipliers, and strategies — open a section to see it in action.")
                     }
@@ -318,6 +325,9 @@ struct RulebookBlockView: View {
         case .callout(let kind, let title, let text):
             AlertBox(kind == .tip ? .success : kind == .note ? .accent : .default, title: title, message: text)
 
+        case .puzzle(let id, let title):
+            RulebookPuzzleLink(id: id, title: title)
+
         case .formula(let lines, let caption):
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lines, id: \.self) { line in
@@ -338,4 +348,32 @@ struct RulebookBlockView: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border))
         }
     }
+}
+
+/// "Try it: <title>" under a rulebook example (web `instruction-blocks.tsx`). Hidden inside the
+/// in-game rules sheet, where a puzzle would have to open over the game.
+private struct RulebookPuzzleLink: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.rulebookShowsPuzzleLinks) private var isShown
+    let id: String
+    let title: String
+
+    var body: some View {
+        if isShown, app.puzzles.localPuzzle(id: id) != nil {
+            Button { app.openPuzzle(.lesson(id: id)) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "puzzlepiece").font(.system(size: 14, weight: .semibold))
+                    Text("Try it: \(title)").lineLimit(1).minimumScaleFactor(0.85)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }
+            }
+            .buttonStyle(SecondaryButtonStyle(small: true))
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// False inside the in-game rules sheet.
+    @Entry var rulebookShowsPuzzleLinks = true
 }

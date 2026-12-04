@@ -1,0 +1,97 @@
+{
+    "schema_version": 1,
+    "id": "square-4x4-001",
+    "revision": 1,
+    "board_size": 4,
+    "setup": [
+        [
+            1,
+            0,
+            0
+        ],
+        [
+            2,
+            1,
+            3
+        ],
+        [
+            1,
+            0,
+            1
+        ],
+        [
+            2,
+            2,
+            2
+        ],
+        [
+            1,
+            1,
+            0
+        ],
+        [
+            2,
+            3,
+            1
+        ]
+    ],
+    "to_move": 1,
+    "goal": {
+        "type": "max_gain"
+    },
+    "solution": [
+        {
+            "accept": [
+                [
+                    1,
+                    1
+                ]
+            ]
+        }
+    ],
+    "theme": "complete_shape",
+    "difficulty": 1,
+    "text": {
+        "title": "Your first square",
+        "prompt": "Place one tile to complete a square.",
+        "hint": "Three corners are already yours.",
+        "explanation": "Four of your tiles on the corners of a square score its side length squared. A 2 by 2 square is worth 4."
+    },
+    "expect": {
+        "setup": {
+            "scores": [
+                0,
+                0
+            ],
+            "multipliers": [
+                1,
+                1
+            ],
+            "shapes": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    0,
+                    0
+                ]
+            ]
+        },
+        "steps": [
+            {
+                "score_increase": 4,
+                "multiplier_after": 1,
+                "completed": 1
+            }
+        ]
+    },
+    "analysis": {
+        "engine": "0.1.0",
+        "best": 4,
+        "second": 0,
+        "margin": 4,
+        "soundness": "exact",
+        "soundness_loss": 0
+    }
+}

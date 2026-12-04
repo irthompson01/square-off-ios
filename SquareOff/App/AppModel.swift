@@ -51,7 +51,13 @@ nonisolated struct SetupPlayer: Equatable, Identifiable, Codable, Sendable {
 }
 
 enum AppTab: Hashable {
-    case play, learn, profile
+    case play, learn, friends, profile
+}
+
+/// An add-me code on its way to `AddFriendSheet` (identifiable for `.sheet(item:)`).
+nonisolated struct FriendCodeLink: Identifiable, Equatable {
+    let code: String
+    var id: String { code }
 }
 
 @Observable
@@ -102,6 +108,38 @@ final class AppModel {
     /// The unfinished local game on disk; `activeGame` is rebuilt from it at launch.
     let localGames: LocalGameStore
 
+    /// Lesson tracks, the daily, progress and the attempt queue. Follows the current backend.
+    @ObservationIgnored private(set) lazy var puzzles = PuzzleCenter(
+        api: { [unowned self] in self.backend.api },
+        ensureSession: { [unowned self] in _ = try await self.accounts.ensureIdentity() },
+        hasSession: { [unowned self] in self.backend.tokens.accessToken() != nil },
+        storageID: { [unowned self] in self.backend.configuration.id }
+    )
+    /// Friends, presence, the inbox and live invitations. Follows the current backend.
+    @ObservationIgnored private(set) lazy var social = SocialCenter(
+        api: { [unowned self] in self.backend.api },
+        isSignedIn: { [unowned self] in self.account.isSignedIn }
+    )
+    /// Push notifications for friends and turn-based games.
+    @ObservationIgnored private(set) lazy var push = PushCenter(
+        api: { [unowned self] in self.backend.api },
+        userID: { [unowned self] in self.account.profile?.id }
+    )
+    /// The turn-based game on screen (presented full screen), if any.
+    var presentedTurnGame: TurnBasedRoute?
+    /// A turn-based game asked for while something else covers the screen.
+    private var queuedTurnGame: TurnBasedRoute?
+    /// An add-me link was opened: `RootView` presents `AddFriendSheet` for it.
+    var pendingFriendCode: FriendCodeLink?
+    /// The optional local notification for the daily puzzle.
+    let reminders = DailyReminder()
+    /// The puzzle on screen (presented full screen), if any.
+    var presentedPuzzle: PuzzleRoute?
+    /// A puzzle asked for while a game covers the screen: shown once the game has gone.
+    private var queuedPuzzle: PuzzleRoute?
+    /// What is pushed on the Learn tab.
+    var learnPath: [LearnRoute] = []
+
     init(configuration: BackendConfiguration = .load(), localGames: LocalGameStore = LocalGameStore()) {
         let backend = Backend(configuration: configuration)
         self.backend = backend
@@ -135,7 +173,146 @@ final class AppModel {
             pendingPasswordReset = ResetToken(token: token)
         case .verifyEmail(let token):
             pendingEmailVerification = VerifyToken(token: token)
+        case .puzzles:
+            showLearn(nil)
+        case .dailyPuzzle(let date):
+            showLearn(nil)
+            openPuzzle(.daily(date: date.flatMap(PuzzleDay.init)))
+        case .puzzleTrack(let id):
+            showLearn(.track(id))
+        case .puzzle(let id):
+            showLearn(nil)
+            openPuzzle(.lesson(id: id))
+        case .addFriend(let code):
+            selectedTab = .friends
+            pendingFriendCode = FriendCodeLink(code: code)
+        case .friends:
+            selectedTab = .friends
+        case .game(let id):
+            selectedTab = .friends
+            openTurnBasedGame(id)
         case .authCallback, nil:
+            break
+        }
+    }
+
+    // MARK: Friends
+
+    /// The link a player shares so others can send them a request. Built here from the code:
+    /// the URL the server returns follows the server's own settings.
+    func friendLink(for code: FriendCode?) -> URL? {
+        guard let code else { return nil }
+        return backend.configuration.inviteOrigin.appending(path: "friends/add/\(code.code)")
+    }
+
+    /// Accepts a friend's live invitation and joins their room through the usual join flow.
+    func join(_ invite: Inbox.ChallengeEntry) {
+        Task {
+            do {
+                let room = try await social.acceptInvite(invite)
+                pendingJoinCode = room
+                selectedTab = .play
+                pendingPlayRoute = .play
+            } catch {
+                toasts.danger(SocialCenter.message(for: error, fallback: "Could not join the room."))
+            }
+        }
+    }
+
+    /// True while something covers the tabs (a game or a puzzle): prompts wait.
+    var isCovered: Bool { isGamePresented || presentedPuzzle != nil || presentedTurnGame != nil }
+
+    // MARK: Turn-based games
+
+    /// Presents a turn-based game full screen. Whatever covers the screen is put away first: a
+    /// local game stays on the Continue card, a puzzle is closed; an online room is not left.
+    func openTurnBasedGame(_ gameID: Int) {
+        let route = TurnBasedRoute(gameID: gameID)
+        if isGamePresented {
+            guard activeOnlineGame == nil else {
+                toasts.show("Finish your game first", description: "Leave the room to open a turn-based game.", style: .warning)
+                return
+            }
+            activeGame?.stop()
+            queuedTurnGame = route
+            isGamePresented = false
+            return
+        }
+        if presentedPuzzle != nil {
+            queuedTurnGame = route
+            presentedPuzzle = nil
+            return
+        }
+        if let current = presentedTurnGame, current != route {
+            queuedTurnGame = route
+            presentedTurnGame = nil
+            return
+        }
+        presentedTurnGame = route
+    }
+
+    func closeTurnBasedGame() {
+        presentedTurnGame = nil
+    }
+
+    /// A puzzle or turn-based cover has gone: show what was waiting behind it.
+    func coverDismissed() {
+        guard let queued = queuedTurnGame, !isCovered else { return }
+        queuedTurnGame = nil
+        presentedTurnGame = queued
+    }
+
+    /// A push arrived with the app in front. The lists refresh; the banner is skipped for the
+    /// game that is already on screen.
+    func notificationArrived(_ info: [String: String]) -> Bool {
+        guard info["type"] != nil else { return true }
+        Task { await social.refreshInbox() }
+        if case .game(let id) = PushRoute(info), presentedTurnGame?.gameID == id { return false }
+        return true
+    }
+
+    // MARK: Puzzles
+
+    /// Presents a puzzle full screen. A local game on screen is put away first (it stays on the
+    /// Continue card); an online room is not left for a puzzle.
+    func openPuzzle(_ route: PuzzleRoute) {
+        if isGamePresented {
+            guard activeOnlineGame == nil else {
+                toasts.show("Finish your game first", description: "Leave the room to open a puzzle.", style: .warning)
+                return
+            }
+            activeGame?.stop()
+            queuedPuzzle = route
+            isGamePresented = false
+            return
+        }
+        presentedPuzzle = route
+    }
+
+    func closePuzzle() {
+        presentedPuzzle = nil
+    }
+
+    /// Switches to the Learn tab, on its root or with one screen pushed.
+    func showLearn(_ route: LearnRoute?) {
+        selectedTab = .learn
+        learnPath = route.map { [$0] } ?? []
+    }
+
+    /// A tapped notification: the daily reminder opens today's puzzle, a friend request or a
+    /// challenge opens Friends, and anything about a game opens that game.
+    func openNotification(_ info: [String: String]) {
+        switch PushRoute(info) {
+        case .daily:
+            showLearn(nil)
+            openPuzzle(.daily(date: nil))
+        case .friends:
+            selectedTab = .friends
+            Task { await social.loadFriendsTab() }
+        case .game(let id):
+            selectedTab = .friends
+            openTurnBasedGame(id)
+        case nil:
             break
         }
     }
@@ -194,6 +371,12 @@ final class AppModel {
             activeOnlineGame = nil
             online.gameEnded()
         }
+        if let queued = queuedPuzzle {
+            queuedPuzzle = nil
+            presentedPuzzle = queued
+        } else {
+            coverDismissed()
+        }
     }
 
     /// Set after the first game ever started on this device: Home stops nudging towards the rules.
@@ -242,6 +425,8 @@ final class AppModel {
         configuration.save()
         backend = Backend(configuration: configuration)
         accounts.attach(backend)
+        puzzles.reload()
+        social.accountChanged()
         Task { await accounts.restore() }
     }
 }

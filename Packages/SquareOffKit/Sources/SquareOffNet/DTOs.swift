@@ -689,9 +689,14 @@ public struct ProfileResponse: Codable, Sendable, Equatable, Identifiable {
     public let color: String
     public let createdAt: String
     public let appRole: String
+    /// The optional name shown to friends under the handle (the server's `display_name`).
+    public let publicName: String?
+    /// When the handle may change again; nil when it may change now.
+    public let usernameChangeAvailableAt: String?
 
     public init(id: String, username: String, email: String, firstName: String, lastName: String,
-                color: String, createdAt: String, appRole: String = "standard") {
+                color: String, createdAt: String, appRole: String = "standard", publicName: String? = nil,
+                usernameChangeAvailableAt: String? = nil) {
         self.id = id
         self.username = username
         self.email = email
@@ -700,6 +705,8 @@ public struct ProfileResponse: Codable, Sendable, Equatable, Identifiable {
         self.color = color
         self.createdAt = createdAt
         self.appRole = appRole
+        self.publicName = publicName
+        self.usernameChangeAvailableAt = usernameChangeAvailableAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -712,6 +719,8 @@ public struct ProfileResponse: Codable, Sendable, Equatable, Identifiable {
         color = try c.decodeIfPresent(String.self, forKey: .color) ?? "#0583D2"
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         appRole = try c.decodeIfPresent(String.self, forKey: .appRole) ?? "standard"
+        publicName = try c.decodeIfPresent(String.self, forKey: .publicName)
+        usernameChangeAvailableAt = try c.decodeIfPresent(String.self, forKey: .usernameChangeAvailableAt)
     }
 
     public var displayName: String {
@@ -725,6 +734,8 @@ public struct ProfileResponse: Codable, Sendable, Equatable, Identifiable {
         case lastName = "last_name"
         case createdAt = "created_at"
         case appRole = "app_role"
+        case publicName = "display_name"
+        case usernameChangeAvailableAt = "username_change_available_at"
     }
 }
 
@@ -733,11 +744,18 @@ public struct ProfileUpdateRequest: Codable, Sendable, Equatable {
     public let firstName: String?
     public let lastName: String?
     public let color: String?
+    /// A new handle. Send it only when it changed: every change starts a 30-day cooldown.
+    public let username: String?
+    /// The optional name shown under the handle; an empty string clears it.
+    public let publicName: String?
 
-    public init(firstName: String? = nil, lastName: String? = nil, color: String? = nil) {
+    public init(firstName: String? = nil, lastName: String? = nil, color: String? = nil, username: String? = nil,
+                publicName: String? = nil) {
         self.firstName = firstName
         self.lastName = lastName
         self.color = color
+        self.username = username
+        self.publicName = publicName
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -745,12 +763,15 @@ public struct ProfileUpdateRequest: Codable, Sendable, Equatable {
         try c.encodeIfPresent(firstName, forKey: .firstName)
         try c.encodeIfPresent(lastName, forKey: .lastName)
         try c.encodeIfPresent(color, forKey: .color)
+        try c.encodeIfPresent(username, forKey: .username)
+        try c.encodeIfPresent(publicName, forKey: .publicName)
     }
 
     enum CodingKeys: String, CodingKey {
-        case color
+        case color, username
         case firstName = "first_name"
         case lastName = "last_name"
+        case publicName = "display_name"
     }
 }
 
