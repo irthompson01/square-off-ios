@@ -225,6 +225,7 @@ struct PuzzleFeedbackPanel: View {
                 if run.isFinished {
                     message(run.solutionShown ? .default : .success,
                             title: PuzzleCopy.resultTitle(mistakes: run.mistakes, solutionShown: run.solutionShown),
+                            lead: run.ending,
                             text: run.puzzle.text.explanation)
                 } else {
                     if run.isHintShowing {
@@ -256,7 +257,7 @@ struct PuzzleFeedbackPanel: View {
         }
     }
 
-    private func message(_ status: AlertBox<EmptyView>.Status, title: String?, text: String) -> some View {
+    private func message(_ status: AlertBox<EmptyView>.Status, title: String?, lead: String? = nil, text: String) -> some View {
         let tint: Color = switch status {
         case .default: Theme.foregroundSecondary
         case .accent: Theme.link
@@ -266,7 +267,16 @@ struct PuzzleFeedbackPanel: View {
         }
         return VStack(alignment: .leading, spacing: 2) {
             if let title {
-                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(status == .default ? Theme.foreground : tint)
+                let heading = Text(title).fontWeight(.semibold).foregroundStyle(status == .default ? Theme.foreground : tint)
+                if let lead {
+                    // How the game ended, on the title's line: the panel has one height, and a
+                    // line of its own would push the explanation's last line out of sight.
+                    Text("\(heading)  \(Text(lead).fontWeight(.medium).foregroundStyle(Theme.foreground))")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    heading.font(.footnote)
+                }
             }
             Text(text)
                 .font(.footnote)

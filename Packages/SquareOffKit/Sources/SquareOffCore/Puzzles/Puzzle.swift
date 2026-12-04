@@ -19,6 +19,8 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
     public let goal: PuzzleGoal
     public let solution: [PuzzleStep]
     public let refutations: [PuzzleRefutation]
+    /// The rest of the game after the answer, for an endgame. Absent from older content.
+    public let solutionLine: PuzzleSolutionLine?
     /// Raw theme name; `PuzzleCopy.themeLabel` turns it into words.
     public let theme: String
     public let difficulty: Int
@@ -27,8 +29,8 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
 
     public init(schemaVersion: Int = Puzzle.schemaVersion, id: String, revision: Int = 1, boardSize: Int,
                 setup: [PuzzlePlacement], toMove: Int = Puzzle.solverSeat, goal: PuzzleGoal, solution: [PuzzleStep],
-                refutations: [PuzzleRefutation] = [], theme: String, difficulty: Int, text: PuzzleText,
-                expect: PuzzleExpect? = nil) {
+                refutations: [PuzzleRefutation] = [], solutionLine: PuzzleSolutionLine? = nil, theme: String,
+                difficulty: Int, text: PuzzleText, expect: PuzzleExpect? = nil) {
         self.schemaVersion = schemaVersion
         self.id = id
         self.revision = revision
@@ -38,6 +40,7 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
         self.goal = goal
         self.solution = solution
         self.refutations = refutations
+        self.solutionLine = solutionLine
         self.theme = theme
         self.difficulty = difficulty
         self.text = text
@@ -56,7 +59,9 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
         case boardSize = "board_size"
         case setup
         case toMove = "to_move"
-        case goal, solution, refutations, theme, difficulty, text, expect
+        case goal, solution, refutations
+        case solutionLine = "solution_line"
+        case theme, difficulty, text, expect
     }
 
     public init(from decoder: Decoder) throws {
@@ -72,6 +77,7 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
             goal = PuzzleGoal(type: "unknown")
             solution = []
             refutations = []
+            solutionLine = nil
             theme = ""
             difficulty = 1
             text = (try? c.decode(PuzzleText.self, forKey: .text)) ?? PuzzleText(title: "", prompt: "", hint: "", explanation: "")
@@ -85,6 +91,7 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
         goal = try c.decode(PuzzleGoal.self, forKey: .goal)
         solution = try c.decode([PuzzleStep].self, forKey: .solution)
         refutations = try c.decodeIfPresent([PuzzleRefutation].self, forKey: .refutations) ?? []
+        solutionLine = try c.decodeIfPresent(PuzzleSolutionLine.self, forKey: .solutionLine)
         theme = try c.decode(String.self, forKey: .theme)
         difficulty = try c.decode(Int.self, forKey: .difficulty)
         text = try c.decode(PuzzleText.self, forKey: .text)
@@ -102,6 +109,7 @@ public struct Puzzle: Sendable, Hashable, Identifiable, Codable {
         try c.encode(goal, forKey: .goal)
         try c.encode(solution, forKey: .solution)
         if !refutations.isEmpty { try c.encode(refutations, forKey: .refutations) }
+        try c.encodeIfPresent(solutionLine, forKey: .solutionLine)
         try c.encode(theme, forKey: .theme)
         try c.encode(difficulty, forKey: .difficulty)
         try c.encode(text, forKey: .text)
@@ -222,6 +230,36 @@ public struct PuzzleRefutation: Sendable, Hashable, Codable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(WireCell(move), forKey: .move)
+        try c.encode(line.map(WireCell.init), forKey: .line)
+        try c.encode(finalDiff, forKey: .finalDiff)
+    }
+}
+
+/// The rest of the game after the answer of a `win`, `draw` or `max_margin` puzzle with one answer.
+public struct PuzzleSolutionLine: Sendable, Hashable, Codable {
+    /// Optimal play from Red's reply to the last cell, alternating Red, Blue, Red…
+    public let line: [Cell]
+    /// The solver's final score minus Red's: above 0 for a win, 0 for a saved draw.
+    public let finalDiff: Int
+
+    public init(line: [Cell], finalDiff: Int) {
+        self.line = line
+        self.finalDiff = finalDiff
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case line
+        case finalDiff = "final_diff"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        line = try c.decode([WireCell].self, forKey: .line).map(\.cell)
+        finalDiff = try c.decode(Int.self, forKey: .finalDiff)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(line.map(WireCell.init), forKey: .line)
         try c.encode(finalDiff, forKey: .finalDiff)
     }
