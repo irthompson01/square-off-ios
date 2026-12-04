@@ -1,5 +1,7 @@
 # Submission checklist — Square Off 1.0.0
 
+For 1.3.0 (puzzles, friends and turn-based games in one release) the checklist is in `release-1.3.md`.
+
 ## In the repo (done on `feature/web-parity`)
 - [x] Entitlements: Sign in with Apple; applinks + webcredentials for square-off.com and www.square-off.com; Debug twin with `?mode=developer` really used by Debug.
 - [x] `PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = false`, category Board games, opaque 1024 icon.

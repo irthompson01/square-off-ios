@@ -1,5 +1,7 @@
 # Release 1.2: friends, presence and live invitations
 
+**Not released on its own:** friends ship inside 1.3.0, and the combined store text and checklist are in `release-1.3.md`. This file is kept for the feature's notes.
+
 Nothing here is submitted. 1.2 can only go out after the web repo's friends routes are deployed to production, with `/friends/*` live in the AASA file.
 
 ## What's New (App Store Connect, en-US)

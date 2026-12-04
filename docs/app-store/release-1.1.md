@@ -1,5 +1,7 @@
 # Release 1.1: puzzles and the daily puzzle
 
+**Not released on its own:** puzzles ship inside 1.3.0, and the combined store text and checklist are in `release-1.3.md`. This file is kept for the feature's notes.
+
 Nothing here is submitted. 1.1 can only go out after the web repo's puzzle routes are deployed to production: without them the lessons still work (they ship in the app), but there is no daily puzzle and progress is not stored.
 
 ## What's New (App Store Connect, en-US)
