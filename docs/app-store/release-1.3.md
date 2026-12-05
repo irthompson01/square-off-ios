@@ -41,7 +41,7 @@ Build (on `main`, Mac unlocked, an Apple account in Xcode › Settings › Accou
 - [x] `make release-check` and `make export-check`: pass for 1.3.0 (1), production push, not debuggable (2026-12-04).
 - [x] Every puzzle production serves (260, with 39 play-out lines) replays in the Swift engine; the bundled lesson packs are identical to the deployed ones (2026-12-04).
 - [x] Build 1 uploaded to TestFlight on 2026-12-04, tag `v1.3.0-b1`.
-- [ ] Build 2: build 1 stopped when a notification was tapped (the app answered the system from a background thread). Fixed in `NotificationRouter`; upload with `make testflight ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id>`, then tag `v1.3.0-b2`.
+- [x] Build 2 uploaded on 2026-12-05, tag `v1.3.0-b2`. Build 1 stopped when a notification was tapped (the app answered the system from a background thread); fixed in `NotificationRouter`. Run `make bump` before any further upload of this version.
 
 On phones, with the TestFlight build (it only talks to production):
 
