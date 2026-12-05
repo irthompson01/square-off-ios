@@ -2,7 +2,7 @@
 
 **1.3.0 is the first release after 1.0 and ships all three features together:** puzzles (planned as 1.1), friends (planned as 1.2) and turn-based games with push. 1.1 and 1.2 are not released on their own. The three PRs were merged into `main` on 2026-12-04. It also has the endgame play-out the web added that day (PR #12): after the right move in an endgame puzzle the rest of the game is played and the result says how it ended.
 
-Nothing here is submitted or uploaded yet. 1.3 can only go to review after the web repo's `develop` (puzzles, friends, turn-based routes, the notification sender) is deployed to production, with `/puzzles/*`, `/friends/*` and `/game/*` live in the AASA file.
+Nothing here is submitted yet. 1.3 can only go to review after the web repo's `develop` (puzzles, friends, turn-based routes, the notification sender) is deployed to production, with `/puzzles/*`, `/friends/*` and `/game/*` live in the AASA file.
 
 The combined store text for the single release is in `metadata/en-US/` (`release_notes.txt`, `description.txt`, `promotional_text.txt`), and the review notes in `review-notes.md`.
 
@@ -40,7 +40,8 @@ Build (on `main`, Mac unlocked, an Apple account in Xcode › Settings › Accou
 - [x] `make test`: 411 passed, 0 failed, 10 skipped (2026-12-04, with the endgame play-out of PR #12).
 - [x] `make release-check` and `make export-check`: pass for 1.3.0 (1), production push, not debuggable (2026-12-04).
 - [x] Every puzzle production serves (260, with 39 play-out lines) replays in the Swift engine; the bundled lesson packs are identical to the deployed ones (2026-12-04).
-- [ ] `make testflight ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id>`, then tag the uploaded commit `v1.3.0-b1`. Build 1 is free for 1.3.0; run `make bump` before any further upload of this version.
+- [x] Build 1 uploaded to TestFlight on 2026-12-04, tag `v1.3.0-b1`.
+- [ ] Build 2: build 1 stopped when a notification was tapped (the app answered the system from a background thread). Fixed in `NotificationRouter`; upload with `make testflight ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id>`, then tag `v1.3.0-b2`.
 
 On phones, with the TestFlight build (it only talks to production):
 

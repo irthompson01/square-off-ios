@@ -157,14 +157,15 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().delegate = self
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let info = Self.strings(response.notification.request.content.userInfo)
-        await MainActor.run { onOpen?(info) }
+    // Both run on the main actor from start to finish. The system insists that it is told
+    // "handled" on the main thread; a `nonisolated` async version answers from a background
+    // thread, and the app is stopped for it when a notification is tapped.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        onOpen?(Self.strings(response.notification.request.content.userInfo))
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        let info = Self.strings(notification.request.content.userInfo)
-        let show = await MainActor.run { onForeground?(info) ?? true }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let show = onForeground?(Self.strings(notification.request.content.userInfo)) ?? true
         return show ? [.banner, .sound, .list] : []
     }
 
